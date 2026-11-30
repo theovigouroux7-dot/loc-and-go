@@ -220,6 +220,9 @@ export default function Accueil() {
             <a href="#demo" className="hover:text-slate-800">
               Demander une démo
             </a>
+            <Link href="/confidentialite" className="hover:text-slate-800">
+              Cookies
+            </Link>
           </span>
         </div>
       </footer>

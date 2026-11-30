@@ -44,6 +44,7 @@ Il ferme aussi tout accès direct depuis le navigateur : seul le serveur lit et 
 - `SUPABASE_SERVICE_ROLE_KEY` : Supabase > Project Settings > API Keys > clé « service_role » (ou « secret »). Elle reste sur le serveur, ne la partagez jamais.
 - `ADMIN_PASSWORD` : le mot de passe de la page /admin.
 - `ANTHROPIC_API_KEY` : pour l'analyse des contrats et des fichiers Excel par Claude (version complète uniquement).
+- `NEXT_PUBLIC_CLARITY_ID` : l'identifiant du projet Microsoft Clarity (mesure d'audience). Clarity ne se charge qu'après accord du visiteur dans le bandeau cookies, et jamais sur /m, /q et /admin. Sans cette variable, ni bandeau ni Clarity.
 
 Après avoir ajouté les variables : Deployments > … > Redeploy.
 
