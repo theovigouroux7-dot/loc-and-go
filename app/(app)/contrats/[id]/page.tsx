@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarClock, Pencil, Plus, Undo2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AccessoiresChecklist, AccessoiresEditor } from "@/components/Accessoires";
 import { DocumentsList } from "@/components/Documents";
@@ -16,7 +16,8 @@ import { formatDate, formatDateTime, today } from "@/lib/utils";
 export default function ContratPage() {
   const t = useTermes();
   const { id } = useParams<{ id: string }>();
-  const { data, updateContract, addLines, setLineDateFin, setContractDateFin, unassignModule, requestReturn, setAccessoirePret } = useStore();
+  const router = useRouter();
+  const { data, updateContract, addLines, deleteContract, setLineDateFin, setContractDateFin, unassignModule, requestReturn, setAccessoirePret } = useStore();
   const [editAcc, setEditAcc] = useState(false);
   const contrat = data.contrats.find((c) => c.id === id);
   const lignes = useMemo(() => data.lignes.filter((l) => l.contratId === id), [data.lignes, id]);
@@ -73,6 +74,17 @@ export default function ContratPage() {
     setContractDateFin(contrat.id, prolongation);
     setProlongation("");
     setMessage({ tone: "green", text: `Contrat prolongé jusqu'au ${formatDate(prolongation)}.` });
+  };
+
+  const supprimer = () => {
+    if (!window.confirm(`Supprimer définitivement le contrat ${contrat.reference} ?`)) return;
+    const res = deleteContract(contrat.id);
+    if (res.ok) {
+      router.push("/contrats");
+    } else {
+      setMessage({ tone: "red", text: res.error });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const demanderRetour = () => {
@@ -407,6 +419,15 @@ export default function ContratPage() {
                 Prolonger
               </Button>
             </div>
+          </Card>
+
+          <Card title="Supprimer le contrat">
+            <p className="mb-3 text-sm text-slate-600">
+              Le contrat et ses demandes clients sont effacés. {t.Les} réservé{t.e}s ou préparé{t.e}s pour ce contrat redeviennent disponibles.
+            </p>
+            <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={supprimer}>
+              Supprimer le contrat
+            </Button>
           </Card>
         </aside>
       </div>
