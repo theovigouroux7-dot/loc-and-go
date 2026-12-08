@@ -1,0 +1,365 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Gestion locative prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: outil de gestion pour loueurs, sobre et dense
+   IDEA le bureau d'agence Loc and Go : un contrat suit sa vie devis → contrat → facture → retour → atelier
+   PICTURE l'écran de travail lui-même ; tableau de bord avec barres d'occupation et rentabilité par famille
+   COLOUR fond blanc, encre marine #14213d, orange Loc and Go #f28c28, vert payé, rouge alerte
+   TYPE Archivo 800 + Inter
+   LAYOUT laptop : barre latérale marine + contenu ; phone : onglets défilants en haut, cartes empilées */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1526);--panel:light-dark(#f5f7fb,#16213a);--line:light-dark(#dfe4ee,#2a3756);--ink:light-dark(#14213d,#eef2fa);--mute:light-dark(#5b6782,#9aa6c2);--navy:#14213d;--or:#f28c28;--orS:light-dark(#fff1e3,#3a2a18);--ok:light-dark(#11804a,#4fd18b);--okS:light-dark(#e3f6ec,#143524);--bad:light-dark(#c8352b,#ff7a6e);--badS:light-dark(#fdeae8,#3a1a18);--blue:light-dark(#2f5bd3,#7fa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+nav{background:var(--navy);color:#fff;padding:22px 14px;padding-left:max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:4px}
+.logo{font:800 20px Archivo,sans-serif;margin:0 8px 18px;letter-spacing:-.02em}.logo b{color:var(--or)}
+nav a{color:#cfd7ea;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;display:flex;justify-content:space-between;white-space:nowrap}
+nav a:hover{background:#ffffff14}nav a.on{background:var(--or);color:#1b1207}
+nav a span{font-size:12px;opacity:.8}
+.navfoot{margin-top:auto;font-size:12px;color:#9fb0d4;padding:8px}
+.navfoot button{background:none;border:1px solid #ffffff40;color:#fff;border-radius:6px;padding:6px 10px;margin-top:8px;cursor:pointer;font:inherit}
+main{padding-block:24px 60px;padding-left:max(4vw,16px);padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1300px}
+h1{font:800 clamp(28px,3.4vw,40px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 4px}
+h2{font:800 19px/1.2 Archivo,sans-serif;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 20px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.btn{background:var(--or);color:#1b1207;border:0;border-radius:8px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:40px;white-space:nowrap}
+.btn:hover{filter:brightness(1.05)}.btn.g{background:var(--panel);color:var(--ink);border:1px solid var(--line)}.btn.s{padding:6px 10px;min-height:32px;font-size:13px}.btn.r{background:var(--badS);color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px;margin-bottom:8px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi small{color:var(--mute);font-size:13px;display:block}.kpi b{font:800 28px/1.1 Archivo,sans-serif;display:block;margin-top:4px;font-variant-numeric:tabular-nums}.kpi em{font-style:normal;font-size:13px;color:var(--mute)}
+.kpi.hi{background:var(--navy);color:#fff;border-color:var(--navy)}.kpi.hi small,.kpi.hi em{color:#b9c4df}.kpi.hi b{color:var(--or)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px}
+.bars .r{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.track{height:18px;border-radius:5px;background:var(--panel);display:flex;overflow:hidden}
+.track i{display:block;height:100%}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--panel);color:var(--mute)}
+.t-ok{background:var(--okS);color:var(--ok)}.t-or{background:var(--orS);color:#b5600d}.t-bad{background:var(--badS);color:var(--bad)}.t-blue{background:light-dark(#e6edff,#1c2a52);color:var(--blue)}
+:root[data-theme=dark] .t-or{color:var(--or)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .t-or{color:var(--or)}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+select,input,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+.filters select,.filters input{width:auto}
+label{font-size:13px;color:var(--mute);display:block}label>input,label>select{margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px}
+dialog{border:0;border-radius:14px;padding:0;width:min(860px,94vw);max-height:90vh;color:var(--ink);background:var(--bg);box-shadow:0 10px 40px #0004}
+dialog::backdrop{background:#0b1226aa}
+.dh{background:var(--navy);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:2}
+.dh h3{font:800 20px Archivo,sans-serif;margin:0}.dh button{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;width:40px;height:40px}
+.db{padding:18px 20px}
+.lines td input,.lines td select{min-height:36px;padding:6px 8px}
+.hint{font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap}.hint.bad{color:var(--bad);font-weight:600}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.total{display:flex;justify-content:flex-end;gap:24px;flex-wrap:wrap;margin-top:12px;font-size:14px}.total b{font:800 22px Archivo,sans-serif}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px 18px;margin-bottom:14px}.meta div small{color:var(--mute);display:block;font-size:12px}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));right:20px;background:var(--navy);color:#fff;padding:12px 16px;border-radius:10px;border-left:4px solid var(--or);z-index:9}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}nav{flex-direction:row;overflow-x:auto;padding:10px 12px;gap:4px;position:sticky;top:0;z-index:3}.logo{margin:6px 10px 6px 0;font-size:17px;white-space:nowrap}.navfoot{display:none}nav a span{display:none}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px}.bars .r{grid-template-columns:6.5em minmax(0,1fr) 3.8em}}
+</style>
+</head><body>
+
+<div class="app">
+<nav id="nav"><div class="logo">Loc <b>and</b> Go</div></nav>
+<main id="main"></main>
+</div>
+<dialog id="dlg"><div class="dh"><h3 id="dt"></h3><button onclick="dlg.close()" aria-label="Fermer">×</button></div><div class="db" id="db"></div></dialog>
+
+<script>
+{
+const KEY='locandgo-gestion-proto-v1';
+const TODAY=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const eur2=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const fd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fr=s=>s?pd(s).toLocaleDateString('fr-FR'):'—';
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return fd(d)};
+const days=(a,b)=>Math.max(0,Math.round((pd(b)-pd(a))/864e5)+1);
+const mx=(a,b)=>a>b?a:b,mn=(a,b)=>a<b?a:b;
+
+const TYPES=[
+ {k:'BUR',n:'Module bureau 6×2,4',ref:120,cout:9500,lea:180},
+ {k:'VES',n:'Module vestiaire',ref:110,cout:10500,lea:195},
+ {k:'SAN',n:'Module sanitaire',ref:160,cout:14000,lea:260},
+ {k:'REF',n:'Module réfectoire',ref:115,cout:10000,lea:185},
+ {k:'C20',n:"Conteneur 20'",ref:55,cout:2800,lea:0},
+ {k:'CLI',n:'Climatiseur',ref:45,cout:900,lea:0},
+ {k:'KIT',n:'Kitchenette',ref:45,cout:1200,lea:0}];
+const T=k=>TYPES.find(t=>t.k===k);
+const coutMois=u=>u.lea||u.cout/60;
+const plancher=k=>{const t=T(k);return Math.ceil((t.lea||t.cout/60)*1.25)};
+
+function seed(){
+ const units=[];let n=1;
+ const qty={BUR:10,VES:8,SAN:5,REF:4,C20:8,CLI:12,KIT:8};
+ for(const t of TYPES)for(let i=0;i<qty[t.k];i++){units.push({id:'u'+n,code:t.k+'-'+String(100+i),type:t.k,agence:i%3?'Rhône-Alpes':'Île-de-France',statut:'dispo',cout:t.cout,lea:i%2?t.lea:0,achat:(2019+i%6)+'-0'+(1+i%9)+'-15'});n++}
+ const S={seq:{cli:6,pro:3,dev:5,con:4,fac:6,av:1,or:3},units,
+ clients:[
+  {id:'c1',num:'C0001',type:'client',nom:'Bâti Rhône Construction',siret:'812 345 678 00021',ville:'Vénissieux',contact:'J. Martin',tel:'04 00 00 00 01',cond:'Virement 30 jours',ass:10,dech:1,dom:'BTP'},
+  {id:'c2',num:'C0002',type:'client',nom:'Collège Les Tilleuls',siret:'219 690 000 00013',ville:'Lyon 8e',contact:'Mme Durand',tel:'04 00 00 00 02',cond:'Mandat administratif',ass:10,dech:1,dom:'Écoles'},
+  {id:'c3',num:'C0003',type:'client',nom:'TP Dauphiné',siret:'503 222 111 00045',ville:'Grenoble',contact:'P. Roux',tel:'04 00 00 00 03',cond:'Virement 45 jours',ass:10,dech:1,dom:'Travaux publics'},
+  {id:'c4',num:'P0001',type:'prospect',nom:'Menuiserie Valloire',siret:'',ville:'Vaugneray',contact:'L. Petit',tel:'04 00 00 00 04',cond:'Virement 30 jours',ass:10,dech:1,dom:'Industrie'},
+  {id:'c5',num:'P0002',type:'prospect',nom:'Festival Pierres Dorées',siret:'',ville:'Anse',contact:'A. Morel',tel:'04 00 00 00 05',cond:'Virement 30 jours',ass:10,dech:1,dom:'Événementiel'}],
+ devis:[],contrats:[],factures:[],ors:[]};
+ const mk=(num,cid,ch,v,deb,fin,lignes,st)=>({id:'d'+num,num:'D'+String(num).padStart(4,'0'),clientId:cid,chantier:ch,ville:v,debut:deb,fin,lignes,statut:st,date:addD(deb,-25)});
+ S.devis.push(mk(1,'c1','Base vie Saint-Fons','Saint-Fons',addD(TODAY,-75),addD(TODAY,200),[{type:'BUR',qte:3,prix:115},{type:'VES',qte:2,prix:108},{type:'SAN',qte:1,prix:155},{type:'CLI',qte:3,prix:45}],'converti'));
+ S.devis.push(mk(2,'c2','Extension temporaire','Lyon 8e',addD(TODAY,-40),addD(TODAY,320),[{type:'BUR',qte:4,prix:125},{type:'SAN',qte:2,prix:165},{type:'KIT',qte:1,prix:45}],'converti'));
+ S.devis.push(mk(3,'c3','Chantier RN85','Vizille',addD(TODAY,12),addD(TODAY,190),[{type:'VES',qte:3,prix:105},{type:'REF',qte:1,prix:112},{type:'C20',qte:2,prix:55}],'converti'));
+ S.devis.push(mk(4,'c4','Atelier provisoire','Vaugneray',addD(TODAY,30),addD(TODAY,120),[{type:'BUR',qte:1,prix:130},{type:'C20',qte:2,prix:58}],'envoye'));
+ S.devis.push(mk(5,'c5','Loges artistes','Anse',addD(TODAY,190),addD(TODAY,196),[{type:'BUR',qte:4,prix:140},{type:'SAN',qte:2,prix:190}],'brouillon'));
+ for(const d of S.devis.filter(d=>d.statut==='converti'))convert(S,d,true);
+ // factures passées
+ for(const c of S.contrats.filter(c=>c.statut==='actif')){while(addD(c.factJusqu||addD(c.debut,-1),30)<TODAY)facturer(S,c,true)}
+ S.factures.slice(0,2).forEach(f=>f.statut='payee');
+ const u=S.units.find(u=>u.type==='VES'&&u.statut==='dispo');u.statut='atelier';
+ S.ors.push({id:'o1',num:'OR0001',unitId:u.id,motif:'Porte extérieure à reprendre',statut:'encours',estime:320,reel:0,date:addD(TODAY,-3)});
+ const u2=S.units.find(u=>u.type==='CLI'&&u.statut==='dispo');u2.statut='atelier';
+ S.ors.push({id:'o2',num:'OR0002',unitId:u2.id,motif:'Contrôle retour chantier',statut:'afaire',estime:60,reel:0,date:TODAY});
+ return S}
+
+function convert(S,d,silent){
+ const lignes=[];
+ for(const l of d.lignes){const free=S.units.filter(u=>u.type===l.type&&u.statut==='dispo').slice(0,l.qte);
+  if(free.length<l.qte){if(!silent)toast('Stock insuffisant : '+T(l.type).n);return null}
+  lignes.push({...l,units:free.map(u=>u.id),retour:null})}
+ lignes.forEach(l=>l.units.forEach(id=>S.units.find(u=>u.id===id).statut='loue'));
+ const num=S.seq.con++;
+ const c={id:'k'+num+'_'+Date.now(),num:'K'+String(num).padStart(4,'0'),devisId:d.id,clientId:d.clientId,chantier:d.chantier,ville:d.ville,debut:d.debut,fin:d.fin,lignes,statut:d.debut<=TODAY?'actif':'reserve',factJusqu:null};
+ S.contrats.push(c);d.statut='converti';d.contratId=c.id;
+ const cl=S.clients.find(x=>x.id===d.clientId);if(cl.type==='prospect')toClient(S,cl);
+ return c}
+function toClient(S,cl){cl.type='client';cl.num='C'+String(S.seq.cli++).padStart(4,'0')}
+
+function ligneMontant(l,a,b){return l.prix*l.qte*days(a,b)/30}
+function devisTotal(d){return d.lignes.reduce((s,l)=>s+ligneMontant(l,d.debut,d.fin),0)}
+function contratTotal(c){return c.lignes.reduce((s,l)=>s+ligneMontant(l,c.debut,l.retour||c.fin),0)}
+function contratFacture(c){return S.factures.filter(f=>f.contratId===c.id).reduce((s,f)=>s+f.ht,0)}
+
+function facturer(S,c,silent){
+ const from=c.factJusqu?addD(c.factJusqu,1):c.debut;
+ const end=c.lignes.reduce((m,l)=>mx(m,l.retour||c.fin),'0');
+ if(from>end){if(!silent)toast('Tout est déjà facturé');return}
+ const to=mn(addD(from,29),end);
+ const cl=S.clients.find(x=>x.id===c.clientId);
+ const lignes=[];
+ for(const l of c.lignes){const lend=mn(to,l.retour||c.fin);if(lend<from)continue;
+  lignes.push({lib:T(l.type).n,qte:l.qte,pu:l.prix,j:days(from,lend),m:ligneMontant(l,from,lend)})}
+ const loc=lignes.reduce((s,l)=>s+l.m,0);
+ lignes.push({lib:'Assurance '+cl.ass+' %',m:loc*cl.ass/100},{lib:'Traitement des déchets '+cl.dech+' %',m:loc*cl.dech/100});
+ const ht=Math.round(lignes.reduce((s,l)=>s+l.m,0)*100)/100;
+ const num=S.seq.fac++;const dt=silent?addD(to,1):TODAY;
+ S.factures.push({id:'f'+num,num:'F'+pd(dt).getFullYear()+'-'+String(num).padStart(4,'0'),date:dt,clientId:c.clientId,contratId:c.id,du:from,au:to,lignes,ht,tva:Math.round(ht*20)/100,statut:'emise'});
+ c.factJusqu=to;if(!silent)toast('Facture créée')}
+
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.units)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};save();
+const C=id=>S.clients.find(c=>c.id===id)||{nom:'?'};
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2400)}
+
+const VIEWS=[['dash','Tableau de bord'],['clients','Clients'],['devis','Devis'],['contrats','Contrats'],['parc','Parc'],['atelier','Atelier'],['factures','Factures']];
+let view='dash',filt={};
+function go(v){view=v;render();window.scrollTo(0,0)}
+function renderNav(){
+ const cnt={clients:S.clients.length,devis:S.devis.filter(d=>['brouillon','envoye'].includes(d.statut)).length,contrats:S.contrats.filter(c=>c.statut!=='termine').length,parc:S.units.length,atelier:S.ors.filter(o=>o.statut!=='termine').length,factures:S.factures.filter(f=>f.statut==='emise').length};
+ nav.innerHTML='<div class="logo">Loc <b>and</b> Go</div>'+VIEWS.map(([k,n])=>`<a href="#${k}" class="${k===view?'on':''}" data-v="${k}">${n}<span>${cnt[k]??''}</span></a>`).join('')+
+ `<div class="navfoot">Prototype, données d'exemple enregistrées dans ce navigateur.<br><button id="rst">Réinitialiser</button></div>`;
+ nav.querySelectorAll('a').forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.v)});
+ const r=document.getElementById('rst');if(r)r.onclick=()=>{S=seed();save();render();toast('Données réinitialisées')}}
+
+const tagSt={brouillon:['Brouillon',''],envoye:['Envoyé','t-blue'],accepte:['Accepté','t-ok'],refuse:['Refusé','t-bad'],converti:['Converti','t-ok'],reserve:['Réservé','t-blue'],actif:['En cours','t-or'],termine:['Terminé',''],emise:['À encaisser','t-or'],payee:['Payée','t-ok'],avoir:['Avoir','t-bad'],dispo:['Disponible','t-ok'],loue:['En location','t-or'],atelier:['Atelier','t-bad'],hs:['Hors service',''],afaire:['À faire','t-blue'],encours:['En cours','t-or'],client:['Client','t-ok'],prospect:['Prospect','t-blue']};
+const tag=s=>`<span class="tag ${tagSt[s]?.[1]||''}">${tagSt[s]?.[0]||esc(s)}</span>`;
+
+function render(){renderNav();({dash,clients,devis,contrats,parc,atelier,factures})[view]();save()}
+
+function dash(){
+ const caTot=S.factures.reduce((s,f)=>s+f.ht,0);
+ const m0=TODAY.slice(0,7);const caM=S.factures.filter(f=>f.date.startsWith(m0)).reduce((s,f)=>s+f.ht,0);
+ const reste=S.contrats.filter(c=>c.statut!=='termine').reduce((s,c)=>s+Math.max(0,contratTotal(c)-contratFacture(c)),0);
+ const enc=S.factures.filter(f=>f.statut==='emise').reduce((s,f)=>s+f.ht+f.tva,0);
+ const loue=S.units.filter(u=>u.statut==='loue').length;
+ const ouverts=S.devis.filter(d=>['brouillon','envoye','accepte'].includes(d.statut));
+ const decides=S.devis.filter(d=>['converti','refuse'].includes(d.statut));
+ const tx=decides.length?Math.round(100*S.devis.filter(d=>d.statut==='converti').length/decides.length):0;
+ const fam=TYPES.map(t=>{const us=S.units.filter(u=>u.type===t.k);
+  const rev=S.contrats.filter(c=>c.statut==='actif').flatMap(c=>c.lignes.filter(l=>l.type===t.k&&!l.retour)).reduce((s,l)=>s+l.prix*l.qte,0);
+  const cout=us.reduce((s,u)=>s+coutMois(u),0);
+  return{t,n:us.length,l:us.filter(u=>u.statut==='loue').length,a:us.filter(u=>u.statut==='atelier'||u.statut==='hs').length,rev,cout}});
+ const maxM=Math.max(...fam.map(f=>Math.max(f.rev,f.cout)),1);
+ const ev=[...S.contrats.filter(c=>c.statut==='reserve').map(c=>({d:c.debut,t:'Livraison',c})),...S.contrats.filter(c=>c.statut==='actif').map(c=>({d:c.fin,t:'Retour prévu',c}))].filter(e=>e.d<=addD(TODAY,60)).sort((a,b)=>a.d<b.d?-1:1);
+ main.innerHTML=`<div class="head"><div><h1>${Math.round(100*loue/S.units.length)} % du parc est en location</h1><p class="sub">${loue} équipements sortis sur ${S.units.length}, ${S.contrats.filter(c=>c.statut==='actif').length} contrats en cours au ${fr(TODAY)}.</p></div><button class="btn" id="nd">Nouveau devis</button></div>
+ <div class="kpis">
+  <div class="kpi hi"><small>Facturé ce mois</small><b>${eur(caM)}</b><em>${eur(caTot)} HT depuis le début</em></div>
+  <div class="kpi"><small>Reste à facturer</small><b>${eur(reste)}</b><em>sur les contrats ouverts</em></div>
+  <div class="kpi"><small>À encaisser</small><b>${eur(enc)}</b><em>TTC, ${S.factures.filter(f=>f.statut==='emise').length} factures</em></div>
+  <div class="kpi"><small>Devis en cours</small><b>${eur(ouverts.reduce((s,d)=>s+devisTotal(d),0))}</b><em>${ouverts.length} devis, transformation ${tx} %</em></div>
+ </div>
+ <div class="two">
+  <div class="card"><h2 style="margin-top:0">Occupation par famille</h2><div class="bars">${fam.map(f=>`<div class="r"><span>${esc(f.t.n.replace('Module ',''))}</span><div class="track"><i style="width:${100*f.l/f.n}%;background:var(--or)"></i><i style="width:${100*f.a/f.n}%;background:var(--bad)"></i></div><span class="num">${f.l}/${f.n}</span></div>`).join('')}</div>
+  <div class="leg"><span><i style="background:var(--or)"></i>En location</span><span><i style="background:var(--bad)"></i>Atelier</span><span><i style="background:var(--panel);border:1px solid var(--line)"></i>Disponible</span></div></div>
+  <div class="card"><h2 style="margin-top:0">Loyers du mois face au coût du parc</h2><div class="bars">${fam.map(f=>`<div class="r"><span>${esc(f.t.n.replace('Module ',''))}</span><div><div class="track" style="height:9px"><i style="width:${100*f.rev/maxM}%;background:var(--navy);background:light-dark(var(--navy),#7fa2ff)"></i></div><div class="track" style="height:9px;margin-top:3px"><i style="width:${100*f.cout/maxM}%;background:#9aa6c2"></i></div></div><span class="num" style="color:${f.rev>=f.cout?'var(--ok)':'var(--bad)'}">${f.rev>=f.cout?'+':''}${eur(f.rev-f.cout)}</span></div>`).join('')}</div>
+  <div class="leg"><span><i style="background:light-dark(var(--navy),#7fa2ff)"></i>Loyers mensuels en cours</span><span><i style="background:#9aa6c2"></i>Coût mensuel (leasing, ou achat sur 60 mois)</span></div></div>
+ </div>
+ <h2>Livraisons et retours à venir (60 jours)</h2>
+ ${ev.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Événement</th><th>Contrat</th><th>Client</th><th>Chantier</th></tr></thead><tbody>${ev.map(e=>`<tr class="click" data-c="${e.c.id}"><td data-l="Date">${fr(e.d)}</td><td data-l="Événement">${e.t}</td><td data-l="Contrat">${e.c.num}</td><td data-l="Client">${esc(C(e.c.clientId).nom)}</td><td data-l="Chantier">${esc(e.c.chantier)}, ${esc(e.c.ville)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Rien de prévu sur les 60 prochains jours.</div>'}
+ <p class="note">Prototype sans IA, toutes les données sont des exemples. Le bouton Réinitialiser, dans le menu, remet le jeu de départ.</p>`;
+ nd.onclick=()=>devisForm();
+ main.querySelectorAll('[data-c]').forEach(r=>r.onclick=()=>contratView(r.dataset.c))}
+
+function clients(){
+ const f=filt.cli||'tous';const list=S.clients.filter(c=>f==='tous'||c.type===f);
+ main.innerHTML=`<div class="head"><div><h1>Clients et prospects</h1><p class="sub">${S.clients.filter(c=>c.type==='client').length} clients, ${S.clients.filter(c=>c.type==='prospect').length} prospects.</p></div><button class="btn" id="np">Nouveau prospect</button></div>
+ <div class="filters"><select id="fc"><option value="tous">Tous</option><option value="client" ${f==='client'?'selected':''}>Clients</option><option value="prospect" ${f==='prospect'?'selected':''}>Prospects</option></select></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>N°</th><th>Nom</th><th>Statut</th><th>Ville</th><th>Contact</th><th>Domaine</th><th class="num">Contrats</th></tr></thead><tbody>
+ ${list.map(c=>`<tr class="click" data-id="${c.id}"><td data-l="N°">${c.num}</td><td data-l="Nom"><b>${esc(c.nom)}</b></td><td data-l="Statut">${tag(c.type)}</td><td data-l="Ville">${esc(c.ville)}</td><td data-l="Contact">${esc(c.contact)}</td><td data-l="Domaine">${esc(c.dom)}</td><td data-l="Contrats" class="num">${S.contrats.filter(k=>k.clientId===c.id).length}</td></tr>`).join('')}</tbody></table></div>`;
+ fc.onchange=()=>{filt.cli=fc.value;clients()};np.onclick=()=>clientForm();
+ main.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>clientForm(r.dataset.id))}
+
+function clientForm(id){
+ const c=id?S.clients.find(x=>x.id===id):{nom:'',siret:'',ville:'',contact:'',tel:'',cond:'Virement 30 jours',ass:10,dech:1,dom:'BTP',type:'prospect'};
+ open(id?c.num+' · '+c.nom:'Nouveau prospect',`<div class="grid">
+ ${[['nom','Raison sociale'],['siret','SIRET'],['ville','Ville'],['contact','Contact'],['tel','Téléphone'],['cond','Conditions de paiement'],['dom','Domaine d\'activité']].map(([k,l])=>`<label>${l}<input id="f_${k}" value="${esc(c[k])}"></label>`).join('')}
+ <label>Assurance %<input id="f_ass" type="number" step="0.5" value="${c.ass}"></label><label>Déchets %<input id="f_dech" type="number" step="0.5" value="${c.dech}"></label></div>
+ ${id?`<h2>Historique</h2>${S.devis.filter(d=>d.clientId===id).map(d=>`<div style="padding:4px 0">${d.num} · ${esc(d.chantier)} · ${eur(devisTotal(d))} ${tag(d.statut)}</div>`).join('')||'<p class="sub">Aucun devis.</p>'}`:''}
+ <div class="acts"><button class="btn" id="sv">Enregistrer</button>${id&&c.type==='prospect'?'<button class="btn g" id="cv">Convertir en client</button>':''}${id?'<button class="btn g" id="dv">Créer un devis</button>':''}</div>`);
+ sv.onclick=()=>{const o=id?c:{id:'c'+Date.now(),type:'prospect',num:'P'+String(S.seq.pro++).padStart(4,'0')};
+  for(const k of['nom','siret','ville','contact','tel','cond','dom'])o[k]=document.getElementById('f_'+k).value.trim();
+  o.ass=+f_ass.value||0;o.dech=+f_dech.value||0;if(!o.nom)return toast('Raison sociale obligatoire');
+  if(!id)S.clients.push(o);dlg.close();render();toast('Fiche enregistrée')};
+ if(window.cv)cv.onclick=()=>{toClient(S,c);dlg.close();render();toast(c.nom+' est maintenant client '+c.num)};
+ if(window.dv)dv.onclick=()=>devisForm(null,id)}
+
+function devis(){
+ const f=filt.dev||'tous';const list=S.devis.filter(d=>f==='tous'||d.statut===f).slice().reverse();
+ main.innerHTML=`<div class="head"><div><h1>Devis</h1><p class="sub">${S.devis.length} devis, dont ${S.devis.filter(d=>d.statut==='envoye').length} en attente de réponse.</p></div><button class="btn" id="nd">Nouveau devis</button></div>
+ <div class="filters"><select id="fdv"><option value="tous">Tous les statuts</option>${['brouillon','envoye','accepte','refuse','converti'].map(s=>`<option value="${s}" ${f===s?'selected':''}>${tagSt[s][0]}</option>`).join('')}</select></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th class="num">Montant HT</th></tr></thead><tbody>
+ ${list.map(d=>`<tr class="click" data-id="${d.id}"><td data-l="N°">${d.num}</td><td data-l="Client">${esc(C(d.clientId).nom)}</td><td data-l="Chantier">${esc(d.chantier)}</td><td data-l="Période">${fr(d.debut)} → ${fr(d.fin)}</td><td data-l="Statut">${tag(d.statut)}</td><td data-l="Montant" class="num">${eur(devisTotal(d))}</td></tr>`).join('')}</tbody></table></div>`;
+ fdv.onchange=()=>{filt.dev=fdv.value;devis()};nd.onclick=()=>devisForm();
+ main.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>devisForm(r.dataset.id))}
+
+function devisForm(id,cid){
+ const d0=id?S.devis.find(x=>x.id===id):null;
+ const d=d0?JSON.parse(JSON.stringify(d0)):{clientId:cid||S.clients[0].id,chantier:'',ville:'',debut:addD(TODAY,14),fin:addD(TODAY,104),lignes:[{type:'BUR',qte:1,prix:T('BUR').ref}],statut:'brouillon'};
+ const lock=d0&&d0.statut==='converti';
+ open(d0?d0.num+' · '+tagSt[d0.statut][0]:'Nouveau devis',`<div class="grid">
+ <label>Client<select id="f_cli" ${lock?'disabled':''}>${S.clients.map(c=>`<option value="${c.id}" ${c.id===d.clientId?'selected':''}>${esc(c.nom)} (${c.type})</option>`).join('')}</select></label>
+ <label>Chantier<input id="f_ch" value="${esc(d.chantier)}" ${lock?'disabled':''}></label><label>Ville<input id="f_vi" value="${esc(d.ville)}" ${lock?'disabled':''}></label>
+ <label>Début de location<input id="f_de" type="date" value="${d.debut}" ${lock?'disabled':''}></label><label>Fin prévue<input id="f_fi" type="date" value="${d.fin}" ${lock?'disabled':''}></label></div>
+ <h2>Matériel</h2><div class="scroll"><table class="lines"><thead><tr><th>Équipement</th><th>Qté</th><th>Prix / mois</th><th class="num">Montant</th><th></th></tr></thead><tbody id="ln"></tbody></table></div>
+ ${lock?'':'<button class="btn g s" id="al" style="margin-top:8px">Ajouter une ligne</button>'}
+ <div class="total"><span>Durée <b id="dur"></b></span><span>Total HT <b id="tot"></b></span></div>
+ <div class="acts">${lock?`<button class="btn" id="oc">Ouvrir le contrat</button>`:`<button class="btn" id="sv">Enregistrer</button>${d0?`<button class="btn g" id="se">Marquer envoyé</button><button class="btn g" id="ac">Accepté → contrat</button><button class="btn r" id="rf">Refusé</button>`:''}`}</div>`);
+ const draw=()=>{d.debut=f_de.value;d.fin=f_fi.value;
+  ln.innerHTML=d.lignes.map((l,i)=>{const p=plancher(l.type),dispo=S.units.filter(u=>u.type===l.type&&u.statut==='dispo').length;
+   return`<tr><td><select data-i="${i}" data-k="type" ${lock?'disabled':''}>${TYPES.map(t=>`<option value="${t.k}" ${t.k===l.type?'selected':''}>${esc(t.n)}</option>`).join('')}</select><div class="hint">${dispo} disponible${dispo>1?'s':''}</div></td>
+   <td style="width:5.5em"><input type="number" min="1" data-i="${i}" data-k="qte" value="${l.qte}" ${lock?'disabled':''}></td>
+   <td style="width:8.5em"><input type="number" min="0" data-i="${i}" data-k="prix" value="${l.prix}" ${lock?'disabled':''}><div class="hint ${l.prix<p?'bad':''}">réf. ${T(l.type).ref} € · plancher ${p} €</div></td>
+   <td class="num">${eur(ligneMontant(l,d.debut,d.fin))}</td><td>${lock?'':`<button class="btn g s" data-del="${i}" aria-label="Supprimer">×</button>`}</td></tr>`}).join('');
+  dur.textContent=(days(d.debut,d.fin)/30).toLocaleString('fr-FR',{maximumFractionDigits:1})+' mois';tot.textContent=eur(devisTotal(d));
+  ln.querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{const l=d.lignes[e.dataset.i];l[e.dataset.k]=e.dataset.k==='type'?e.value:+e.value;if(e.dataset.k==='type')l.prix=T(e.value).ref;draw()});
+  ln.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{d.lignes.splice(+b.dataset.del,1);draw()})};
+ draw();f_de.onchange=f_fi.onchange=draw;
+ if(window.al)al.onclick=()=>{d.lignes.push({type:'VES',qte:1,prix:T('VES').ref});draw()};
+ const commit=()=>{d.clientId=f_cli.value;d.chantier=f_ch.value.trim();d.ville=f_vi.value.trim();
+  if(!d.chantier||!d.lignes.length||d.fin<d.debut){toast('Chantier, lignes et dates valides obligatoires');return null}
+  if(d0){Object.assign(d0,d);return d0}const n=S.seq.dev++;const o={...d,id:'d'+n+'_'+Date.now(),num:'D'+String(n).padStart(4,'0'),date:TODAY};S.devis.push(o);return o};
+ if(window.sv)sv.onclick=()=>{if(commit()){dlg.close();render();toast('Devis enregistré')}};
+ if(window.se)se.onclick=()=>{const o=commit();if(o){o.statut='envoye';dlg.close();render()}};
+ if(window.rf)rf.onclick=()=>{const o=commit();if(o){o.statut='refuse';dlg.close();render()}};
+ if(window.ac)ac.onclick=()=>{const o=commit();if(!o)return;const c=convert(S,o);if(c){dlg.close();render();toast('Contrat '+c.num+' créé');contratView(c.id)}};
+ if(window.oc)oc.onclick=()=>contratView(d0.contratId)}
+
+function contrats(){
+ const f=filt.con||'ouverts';const list=S.contrats.filter(c=>f==='tous'||(f==='ouverts'?c.statut!=='termine':c.statut===f)).slice().reverse();
+ main.innerHTML=`<div class="head"><div><h1>Contrats</h1><p class="sub">${S.contrats.filter(c=>c.statut==='actif').length} en cours, ${S.contrats.filter(c=>c.statut==='reserve').length} réservés.</p></div></div>
+ <div class="filters"><select id="fk"><option value="ouverts">Ouverts</option>${['reserve','actif','termine','tous'].map(s=>`<option value="${s}" ${f===s?'selected':''}>${s==='tous'?'Tous':tagSt[s][0]}</option>`).join('')}</select></div>
+ ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th class="num">Facturé</th><th class="num">À venir</th></tr></thead><tbody>
+ ${list.map(c=>{const t=contratTotal(c),fa=contratFacture(c);return`<tr class="click" data-id="${c.id}"><td data-l="N°">${c.num}</td><td data-l="Client">${esc(C(c.clientId).nom)}</td><td data-l="Chantier">${esc(c.chantier)}</td><td data-l="Période">${fr(c.debut)} → ${fr(c.fin)}</td><td data-l="Statut">${tag(c.statut)}</td><td data-l="Facturé" class="num">${eur(fa)}</td><td data-l="À venir" class="num">${eur(Math.max(0,t-fa))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Aucun contrat. Un devis accepté devient un contrat.</div>'}`;
+ fk.onchange=()=>{filt.con=fk.value;contrats()};
+ main.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>contratView(r.dataset.id))}
+
+function contratView(id){
+ const c=S.contrats.find(x=>x.id===id);const cl=C(c.clientId);const t=contratTotal(c),fa=contratFacture(c);
+ open(c.num+' · '+cl.nom,`<div class="meta"><div><small>Statut</small>${tag(c.statut)}</div><div><small>Chantier</small>${esc(c.chantier)}, ${esc(c.ville)}</div><div><small>Période</small>${fr(c.debut)} → ${fr(c.fin)}</div><div><small>Facturé jusqu'au</small>${fr(c.factJusqu)}</div><div><small>Assurance / déchets</small>${cl.ass} % / ${cl.dech} %</div><div><small>Conditions</small>${esc(cl.cond)}</div></div>
+ <div class="scroll"><table><thead><tr><th>Équipement</th><th>Qté</th><th>Prix / mois</th><th>N° de parc</th><th>Retour</th><th></th></tr></thead><tbody>
+ ${c.lignes.map((l,i)=>`<tr><td>${esc(T(l.type).n)}</td><td>${l.qte}</td><td class="num">${eur(l.prix)}</td><td style="font-size:13px">${l.units.map(u=>S.units.find(x=>x.id===u)?.code).join(', ')}</td><td>${l.retour?fr(l.retour):'—'}</td><td>${!l.retour&&c.statut==='actif'?`<button class="btn g s" data-r="${i}">Retour</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+ <div class="total"><span>Valeur du contrat <b>${eur(t)}</b></span><span>Facturé <b>${eur(fa)}</b></span><span>À venir <b>${eur(Math.max(0,t-fa))}</b></span></div>
+ <div class="acts">${c.statut==='reserve'?'<button class="btn" id="lv">Livrer, démarrer la location</button>':''}${c.statut==='actif'?'<button class="btn" id="fc2">Facturer la période suivante</button>':''}<button class="btn g" id="vf">Voir les factures</button></div>
+ <p class="note">Un retour envoie les équipements à l'atelier pour contrôle. Quand toutes les lignes sont rentrées, le contrat se termine.</p>`);
+ if(window.lv)lv.onclick=()=>{c.statut='actif';c.debut=mn(c.debut,TODAY)===c.debut?c.debut:TODAY;render();contratView(id);toast('Location démarrée')};
+ if(window.fc2)fc2.onclick=()=>{facturer(S,c);render();contratView(id)};
+ vf.onclick=()=>{filt.fac=c.id;dlg.close();go('factures')};
+ db.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const l=c.lignes[+b.dataset.r];l.retour=TODAY;
+  for(const u of l.units){const un=S.units.find(x=>x.id===u);un.statut='atelier';const n=S.seq.or++;S.ors.push({id:'o'+n+'_'+Date.now(),num:'OR'+String(n).padStart(4,'0'),unitId:u,motif:'Contrôle retour '+c.num,statut:'afaire',estime:0,reel:0,date:TODAY})}
+  if(c.lignes.every(x=>x.retour))c.statut='termine';render();contratView(id);toast('Retour enregistré, envoyé à l\'atelier')})}
+
+function parc(){
+ const ft=filt.pt||'',fs=filt.ps||'';const list=S.units.filter(u=>(!ft||u.type===ft)&&(!fs||u.statut===fs));
+ const where=u=>{const c=S.contrats.find(c=>c.statut!=='termine'&&c.lignes.some(l=>!l.retour&&l.units.includes(u.id)));return c?c.num+' · '+C(c.clientId).nom:''};
+ main.innerHTML=`<div class="head"><div><h1>Parc matériel</h1><p class="sub">${S.units.length} équipements, valeur d'achat ${eur(S.units.reduce((s,u)=>s+u.cout,0))}.</p></div><button class="btn" id="nu">Ajouter un équipement</button></div>
+ <div class="filters"><select id="pt"><option value="">Toutes les familles</option>${TYPES.map(t=>`<option value="${t.k}" ${ft===t.k?'selected':''}>${esc(t.n)}</option>`).join('')}</select>
+ <select id="ps"><option value="">Tous les statuts</option>${['dispo','loue','atelier','hs'].map(s=>`<option value="${s}" ${fs===s?'selected':''}>${tagSt[s][0]}</option>`).join('')}</select></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>N° de parc</th><th>Famille</th><th>Agence</th><th>Statut</th><th>Où</th><th class="num">Achat</th><th class="num">Coût / mois</th></tr></thead><tbody>
+ ${list.map(u=>`<tr><td data-l="N° de parc"><b>${u.code}</b></td><td data-l="Famille">${esc(T(u.type).n)}</td><td data-l="Agence">${esc(u.agence)}</td><td data-l="Statut">${tag(u.statut)}</td><td data-l="Où">${esc(where(u))||'—'}</td><td data-l="Achat" class="num">${eur(u.cout)}</td><td data-l="Coût / mois" class="num">${u.lea?eur(u.lea)+' leasing':eur(u.cout/60)}</td></tr>`).join('')}</tbody></table></div>`;
+ pt.onchange=()=>{filt.pt=pt.value;parc()};ps.onchange=()=>{filt.ps=ps.value;parc()};
+ nu.onclick=()=>{open('Nouvel équipement',`<div class="grid"><label>Famille<select id="u_t">${TYPES.map(t=>`<option value="${t.k}">${esc(t.n)}</option>`).join('')}</select></label><label>N° de parc<input id="u_c" placeholder="BUR-120"></label><label>Agence<input id="u_a" value="Rhône-Alpes"></label><label>Coût d'achat €<input id="u_p" type="number" value="9500"></label><label>Leasing € / mois<input id="u_l" type="number" value="0"></label></div><div class="acts"><button class="btn" id="u_s">Ajouter</button></div>`);
+  u_t.onchange=()=>u_p.value=T(u_t.value).cout;
+  u_s.onclick=()=>{if(!u_c.value.trim())return toast('N° de parc obligatoire');S.units.push({id:'u'+Date.now(),code:u_c.value.trim(),type:u_t.value,agence:u_a.value.trim(),statut:'dispo',cout:+u_p.value||0,lea:+u_l.value||0,achat:TODAY});dlg.close();render();toast('Équipement ajouté')}}}
+
+function atelier(){
+ const list=S.ors.slice().reverse();
+ main.innerHTML=`<div class="head"><div><h1>Atelier</h1><p class="sub">${S.ors.filter(o=>o.statut==='afaire').length} à faire, ${S.ors.filter(o=>o.statut==='encours').length} en cours.</p></div></div>
+ ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>N° OR</th><th>Équipement</th><th>Motif</th><th>Date</th><th>Statut</th><th class="num">Coût réel</th><th></th></tr></thead><tbody>
+ ${list.map(o=>{const u=S.units.find(x=>x.id===o.unitId);return`<tr><td data-l="N° OR">${o.num}</td><td data-l="Équipement"><b>${u?.code}</b> ${esc(T(u?.type)?.n||'')}</td><td data-l="Motif">${esc(o.motif)}</td><td data-l="Date">${fr(o.date)}</td><td data-l="Statut">${tag(o.statut)}</td><td data-l="Coût réel" class="num">${o.statut==='termine'?eur(o.reel):`<input type="number" data-c="${o.id}" value="${o.reel||''}" placeholder="€" style="width:6em;min-height:34px">`}</td>
+ <td data-l="">${o.statut==='afaire'?`<button class="btn g s" data-go="${o.id}">Démarrer</button>`:o.statut==='encours'?`<button class="btn s" data-ok="${o.id}">Terminé, rendre dispo</button> <button class="btn r s" data-hs="${o.id}">Hors service</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Aucun ordre de réparation.</div>'}`;
+ const O=id=>S.ors.find(o=>o.id===id);
+ main.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{O(i.dataset.c).reel=+i.value||0;save()});
+ main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{O(b.dataset.go).statut='encours';render()});
+ main.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const o=O(b.dataset.ok);o.statut='termine';S.units.find(u=>u.id===o.unitId).statut='dispo';render();toast('Équipement de nouveau disponible')});
+ main.querySelectorAll('[data-hs]').forEach(b=>b.onclick=()=>{const o=O(b.dataset.hs);o.statut='termine';S.units.find(u=>u.id===o.unitId).statut='hs';render()})}
+
+function factures(){
+ const fc=filt.fac;const list=S.factures.filter(f=>!fc||f.contratId===fc).slice().reverse();
+ main.innerHTML=`<div class="head"><div><h1>Factures</h1><p class="sub">Numérotation continue, une facture émise ne se modifie pas : on la corrige par un avoir.</p></div>${fc?'<button class="btn g" id="vall">Toutes les factures</button>':''}</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Contrat</th><th>Période</th><th>Statut</th><th class="num">HT</th><th class="num">TTC</th></tr></thead><tbody>
+ ${list.map(f=>`<tr class="click" data-id="${f.id}"><td data-l="N°"><b>${f.num}</b></td><td data-l="Date">${fr(f.date)}</td><td data-l="Client">${esc(C(f.clientId).nom)}</td><td data-l="Contrat">${S.contrats.find(c=>c.id===f.contratId)?.num||''}</td><td data-l="Période">${f.du?fr(f.du)+' → '+fr(f.au):'—'}</td><td data-l="Statut">${tag(f.statut)}</td><td data-l="HT" class="num">${eur2(f.ht)}</td><td data-l="TTC" class="num">${eur2(f.ht+f.tva)}</td></tr>`).join('')}</tbody></table></div>
+ <p class="note">Ici les factures restent internes. Dans la vraie version, chaque facture partira vers la plateforme agréée par API au format électronique.</p>`;
+ if(window.vall)vall.onclick=()=>{filt.fac=null;factures()};
+ main.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>factView(r.dataset.id))}
+
+function factView(id){
+ const f=S.factures.find(x=>x.id===id);const cl=C(f.clientId);
+ open((f.statut==='avoir'?'Avoir ':'Facture ')+f.num,`<div class="meta"><div><small>Client</small><b>${esc(cl.nom)}</b><br>${esc(cl.ville)}</div><div><small>SIRET</small>${esc(cl.siret)||'—'}</div><div><small>Date</small>${fr(f.date)}</div><div><small>Statut</small>${tag(f.statut)}</div>${f.ref?`<div><small>Annule</small>${f.ref}</div>`:''}</div>
+ <div class="scroll"><table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">PU / mois</th><th class="num">Jours</th><th class="num">Montant HT</th></tr></thead><tbody>
+ ${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td class="num">${l.qte??''}</td><td class="num">${l.pu?eur2(l.pu):''}</td><td class="num">${l.j??''}</td><td class="num">${eur2(l.m)}</td></tr>`).join('')}</tbody></table></div>
+ <div class="total"><span>HT <b>${eur2(f.ht)}</b></span><span>TVA 20 % <b>${eur2(f.tva)}</b></span><span>TTC <b>${eur2(f.ht+f.tva)}</b></span></div>
+ <div class="acts">${f.statut==='emise'?'<button class="btn" id="py">Marquer payée</button>':''}${f.statut!=='avoir'&&!S.factures.some(x=>x.ref===f.num)?'<button class="btn r" id="av">Créer un avoir</button>':''}</div>`);
+ if(window.py)py.onclick=()=>{f.statut='payee';dlg.close();render();toast('Facture payée')};
+ if(window.av)av.onclick=()=>{const n=S.seq.fac++;S.factures.push({id:'f'+n+'_'+Date.now(),num:'F'+pd(TODAY).getFullYear()+'-'+String(n).padStart(4,'0'),date:TODAY,clientId:f.clientId,contratId:f.contratId,ref:f.num,lignes:f.lignes.map(l=>({...l,m:-l.m})),ht:-f.ht,tva:-f.tva,statut:'avoir'});
+  if(f.statut==='emise')f.statut='payee';const c=S.contrats.find(c=>c.id===f.contratId);if(c&&c.factJusqu===f.au)c.factJusqu=f.du>c.debut?addD(f.du,-1):null;
+  dlg.close();render();toast('Avoir créé, la période peut être refacturée')}}
+
+function open(t,h){dt.textContent=t;db.innerHTML=h;if(!dlg.open)dlg.showModal();db.scrollTop=0}
+
+const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h))view=h;
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h)&&h!==view){view=h;render()}});
+render();
+}
+</script>
+</body></html>
