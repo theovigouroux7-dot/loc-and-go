@@ -5,11 +5,11 @@
 // Chaque élément (module, contrat, ligne, demande, événement, paramètres) est un enregistrement.
 // On n'envoie que ce qui a changé, et on récupère régulièrement ce que les autres appareils ont modifié.
 
-import type { AppData, CalendarItem, ClientRequest, Contract, ContractLine, EventComment, HistoryEvent, Module, Settings } from "./types";
+import type { AppData, CalendarItem, ClientRequest, Contract, ContractLine, EventComment, HistoryEvent, Intervention, Module, Settings } from "./types";
 
 export const remoteEnabled = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
-type Kind = "module" | "contrat" | "ligne" | "demande" | "event" | "rdv" | "commentaire" | "settings" | "tombstone";
+type Kind = "module" | "contrat" | "ligne" | "demande" | "event" | "rdv" | "commentaire" | "intervention" | "settings" | "tombstone";
 
 export interface RecordRow {
   id: string;
@@ -89,6 +89,7 @@ const COLLECTIONS = [
   ["historique", "event"],
   ["rendezvous", "rdv"],
   ["commentaires", "commentaire"],
+  ["interventions", "intervention"],
 ] as const;
 
 type CollectionKey = (typeof COLLECTIONS)[number][0];
@@ -142,6 +143,7 @@ export function applyRecords(base: AppData, rows: RecordRow[]): AppData {
     historique: Array.from(maps.historique.values()) as HistoryEvent[],
     rendezvous: Array.from(maps.rendezvous.values()) as CalendarItem[],
     commentaires: Array.from(maps.commentaires.values()) as EventComment[],
+    interventions: Array.from(maps.interventions.values()) as Intervention[],
   });
 }
 
@@ -157,5 +159,6 @@ export function sortData(d: AppData): AppData {
     historique: [...d.historique].sort((a, b) => b.date.localeCompare(a.date)),
     rendezvous: [...(d.rendezvous ?? [])].sort(byKey<CalendarItem>((r) => `${r.date}|${r.heureDebut ?? ""}|${r.id}`)),
     commentaires: [...(d.commentaires ?? [])].sort(byKey<EventComment>((c) => `${c.date}|${c.id}`)),
+    interventions: [...(d.interventions ?? [])].sort((a, b) => b.creeLe.localeCompare(a.creeLe)),
   };
 }

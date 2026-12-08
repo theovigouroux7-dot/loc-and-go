@@ -149,7 +149,34 @@ export type EventKind =
   | "constat"
   | "reparation"
   | "disponible"
-  | "modification";
+  | "modification"
+  | "intervention";
+
+/** Intervention de l'atelier chez le client (pièce manquante, réparation…), avec son bordereau numéroté. */
+export interface Intervention {
+  id: string;
+  numero: string; // n° de bordereau, ex. « INT-2026-0001 »
+  demandeId?: string; // demande client d'origine (SAV, réserve…)
+  contratId?: string;
+  moduleIds: string[];
+  motif: string;
+  datePrevue: string; // AAAA-MM-JJ
+  statut: "a_faire" | "realisee";
+  // Repères recopiés à la création, pour que le bordereau reste lisible même si le contrat change.
+  contratRef?: string;
+  client?: string;
+  lieu?: string;
+  appareil?: string; // appareil qui a créé l'intervention (pas d'alerte sur celui-ci)
+  creeLe: string;
+  realisation?: {
+    technicien: string;
+    signature: string; // image PNG en data URL
+    photos: string[];
+    commentaire: string;
+    scanne: string[]; // matériels dont le QR code a été scanné sur place
+    faiteLe: string;
+  };
+}
 
 export interface HistoryEvent {
   id: string;
@@ -219,5 +246,6 @@ export interface AppData {
   historique: HistoryEvent[];
   rendezvous: CalendarItem[];
   commentaires: EventComment[];
+  interventions: Intervention[];
   parametres: Settings;
 }

@@ -40,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const essai = espace.plan === "essai";
   const alertes = useRequestAlerts();
   const nouvelles = data.demandes.filter((d) => !d.traitee).length;
+  const interventions = data.interventions.filter((i) => i.statut === "a_faire").length;
 
   const isActive = (href: string) => (href === "/app" ? pathname === "/app" : pathname.startsWith(href));
   const sections = Array.from(new Set(NAV.map((n) => n.section)));
@@ -66,6 +67,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="flex-1">{item.label}</span>
                     {item.href === "/demandes" && nouvelles > 0 && (
                       <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-semibold text-white">{nouvelles}</span>
+                    )}
+                    {item.href === "/atelier" && interventions > 0 && (
+                      <span className="rounded-full bg-orange-500 px-1.5 text-[11px] font-semibold text-white" title="Demandes d'intervention à faire">
+                        {interventions}
+                      </span>
                     )}
                   </Link>
                 </li>

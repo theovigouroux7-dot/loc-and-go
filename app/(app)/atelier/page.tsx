@@ -1,6 +1,6 @@
 "use client";
 
-import { Hammer, Wrench } from "lucide-react";
+import { ClipboardList, Hammer, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,6 +25,7 @@ export default function AtelierPage() {
     .sort((a, b) => (a.dateRetourSouhaitee || "").localeCompare(b.dateRetourSouhaitee || ""));
   const aConstater = data.lignes.filter((l) => l.statut === "retournee");
   const aReparer = data.modules.filter((m) => m.statut === "a_remettre" || m.statut === "reparation");
+  const interventions = data.interventions.filter((i) => i.statut === "a_faire").sort((a, b) => a.datePrevue.localeCompare(b.datePrevue));
 
   const onScanRetour = (text: string) => {
     setScanError("");
@@ -40,6 +41,37 @@ export default function AtelierPage() {
   return (
     <>
       <PageHeader title="Atelier" description="Préparation des départs, retours au parc, constats et remises en état." />
+
+      {interventions.length > 0 && (
+        <div className="mb-6">
+          <Card title={`Demandes d'intervention (${interventions.length})`}>
+            <ul className="divide-y divide-slate-100">
+              {interventions.map((i) => {
+                const numeros = i.moduleIds.map((mid) => moduleById.get(mid)?.numero).filter(Boolean).join(", ");
+                const c = i.contratId ? contratById.get(i.contratId) : undefined;
+                return (
+                  <li key={i.id} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 font-medium text-slate-900">
+                        <ClipboardList className="h-4 w-4 flex-none text-orange-500" />
+                        N° {i.numero} · {numeros}
+                        <span className="font-normal text-slate-500">· {c?.client || i.client} {(c?.ville || i.lieu) && `· ${c?.ville || i.lieu}`}</span>
+                      </p>
+                      <p className="truncate pl-6 text-slate-600">{i.motif}</p>
+                    </div>
+                    <div className="flex flex-none items-center gap-3 pl-6 sm:pl-0">
+                      <span className="font-medium text-slate-700">{formatDate(i.datePrevue)}</span>
+                      <Link href={`/atelier/intervention/${i.id}`} className="font-medium text-brand-600 hover:text-brand-700">
+                        Ouvrir le bordereau →
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title={`Contrats à préparer (${contrats.length})`}>
