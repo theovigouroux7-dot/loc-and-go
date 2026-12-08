@@ -107,3 +107,17 @@ export function parseStatutLocation(value: string): "loue" | "disponible" | "a_r
   if (/loc|loue|chantier|client|sorti|en cours|^oui$|^o$|^x$|^1$/.test(v)) return "loue";
   return null;
 }
+
+/** Identifiant de cet appareil (navigateur), pour ne pas s'alerter soi-même. */
+export function deviceId(): string {
+  try {
+    let id = window.localStorage.getItem("loc-and-go:appareil");
+    if (!id) {
+      id = uid("app");
+      window.localStorage.setItem("loc-and-go:appareil", id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}

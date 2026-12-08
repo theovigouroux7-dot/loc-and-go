@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { REQUEST_LABEL } from "@/lib/status";
 import { useStore, useTermes } from "@/lib/store";
 import type { ClientRequest } from "@/lib/types";
+import { deviceId, formatDate } from "@/lib/utils";
 
 const PREF_KEY = "loc-and-go:alertes";
 
@@ -13,6 +14,7 @@ interface Toast {
   id: string;
   titre: string;
   detail: string;
+  href?: string; // par défaut : la page des demandes clients
 }
 
 /** Petit carillon à deux notes, joué par le navigateur (aucun fichier son). */
@@ -47,6 +49,7 @@ export function useRequestAlerts() {
   const t = useTermes();
   const { data } = useStore();
   const vus = useRef<Set<string> | null>(null);
+  const interventionsVues = useRef<Set<string> | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [actif, setActif] = useState(true);
   const [permission, setPermission] = useState<NotificationPermission | "indisponible">("default");
@@ -97,6 +100,44 @@ export function useRequestAlerts() {
     }
   }, [data.demandes, data.modules, data.lignes, data.contrats, actif]);
 
+  // Nouvelles demandes d'intervention pour l'atelier (créées sur un autre appareil).
+  useEffect(() => {
+    const ids = data.interventions.map((i) => i.id);
+    if (!interventionsVues.current) {
+      interventionsVues.current = new Set(ids);
+      return;
+    }
+    const moi = deviceId();
+    const nouvelles = data.interventions.filter((i) => !interventionsVues.current!.has(i.id) && i.statut === "a_faire" && i.appareil !== moi);
+    ids.forEach((id) => interventionsVues.current!.add(id));
+    if (nouvelles.length === 0 || !actif) return;
+
+    const describe = (i: (typeof nouvelles)[number]) => {
+      const numeros = i.moduleIds.map((mid) => data.modules.find((m) => m.id === mid)?.numero).filter(Boolean).join(", ");
+      return {
+        titre: `Demande d'intervention n° ${i.numero}`,
+        detail: [numeros && `${t.s} ${numeros}`, i.client, `le ${formatDate(i.datePrevue)}`].filter(Boolean).join(" · "),
+        href: `/atelier/intervention/${i.id}`,
+      };
+    };
+    setToasts((prev) => [...nouvelles.map((i) => ({ id: i.id, ...describe(i) })), ...prev].slice(0, 4));
+    carillon();
+    if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
+      for (const i of nouvelles) {
+        const { titre, detail, href } = describe(i);
+        try {
+          const n = new Notification(`Loc and Go · ${titre}`, { body: detail, tag: i.id });
+          n.onclick = () => {
+            window.focus();
+            window.location.href = href;
+          };
+        } catch {
+          /* notification refusée par le navigateur */
+        }
+      }
+    }
+  }, [data.interventions, data.modules, actif]);
+
   const basculer = async () => {
     const next = !actif;
     setActif(next);
@@ -137,10 +178,10 @@ export function AlertToasts({ toasts, onClose }: { toasts: Toast[]; onClose: (id
       {toasts.map((t) => (
         <div key={t.id} className="flex items-start gap-3 rounded-xl bg-white p-4 shadow-lg ring-1 ring-slate-200">
           <BellRing className="mt-0.5 h-5 w-5 flex-none text-rose-600" />
-          <Link href="/demandes" onClick={() => onClose(t.id)} className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900">Nouvelle demande · {t.titre}</p>
+          <Link href={t.href ?? "/demandes"} onClick={() => onClose(t.id)} className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-900">{t.href ? t.titre : `Nouvelle demande · ${t.titre}`}</p>
             {t.detail && <p className="truncate text-xs text-slate-500">{t.detail}</p>}
-            <p className="mt-1 text-xs font-medium text-brand-600">Voir les demandes →</p>
+            <p className="mt-1 text-xs font-medium text-brand-600">{t.href ? "Ouvrir le bordereau →" : "Voir les demandes →"}</p>
           </Link>
           <button onClick={() => onClose(t.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100" aria-label="Fermer">
             <X className="h-4 w-4" />

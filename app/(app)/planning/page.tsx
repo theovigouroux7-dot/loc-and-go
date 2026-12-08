@@ -11,7 +11,7 @@ import { useStore, useTermes } from "@/lib/store";
 import { addDays, formatDate, today } from "@/lib/utils";
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-const BASE_KINDS: EventKind[] = ["livraison", "retour", "fin", "sav"];
+const BASE_KINDS: EventKind[] = ["livraison", "retour", "fin", "sav", "intervention"];
 const KINDS: EventKind[] = [...BASE_KINDS, "perso"];
 
 function iso(y: number, m: number, d: number): string {

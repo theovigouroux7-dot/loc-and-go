@@ -2,7 +2,7 @@ import type { AppData, RdvCouleur } from "./types";
 import { termes } from "./terms";
 import { addDays, today } from "./utils";
 
-export type EventKind = "livraison" | "retour" | "fin" | "sav" | "perso";
+export type EventKind = "livraison" | "retour" | "fin" | "sav" | "intervention" | "perso";
 
 /** Couleurs proposées pour les événements créés à la main. */
 export const COULEURS: RdvCouleur[] = ["vert", "turquoise", "orange", "indigo", "rose", "jaune", "marron", "gris"];
@@ -45,6 +45,7 @@ export const KIND_LABEL: Record<EventKind, string> = {
   retour: "Retours",
   fin: "Fins de contrat",
   sav: "SAV",
+  intervention: "Interventions",
   perso: "Mes événements",
 };
 
@@ -53,6 +54,7 @@ export const KIND_CLASSES: Record<EventKind, { dot: string; chip: string }> = {
   retour: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-900 ring-amber-200" },
   fin: { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-800 ring-rose-200" },
   sav: { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 ring-violet-200" },
+  intervention: { dot: "bg-orange-500", chip: "bg-orange-50 text-orange-900 ring-orange-200" },
   perso: { dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
 };
 
@@ -154,6 +156,22 @@ export function buildEvents(data: AppData): CalendarEvent[] {
       detail: [d.message, l ? lieu(l.contratId) : ""].filter(Boolean).join(" · "),
       href: "/demandes",
       done: d.traitee,
+      editable: false,
+    });
+  }
+
+  // Interventions de l'atelier, à leur date prévue.
+  for (const i of data.interventions ?? []) {
+    const numeros = i.moduleIds.map((mid) => data.modules.find((x) => x.id === mid)?.numero).filter(Boolean).join(", ");
+    events.push({
+      id: `int-${i.id}`,
+      date: i.datePrevue,
+      kind: "intervention",
+      title: `Intervention ${i.numero}${numeros ? ` · ${numeros}` : ""}`,
+      detail: [i.motif, i.contratId ? lieu(i.contratId) : i.lieu].filter(Boolean).join(" · "),
+      href: `/atelier/intervention/${i.id}`,
+      done: i.statut === "realisee",
+      contratId: i.contratId,
       editable: false,
     });
   }

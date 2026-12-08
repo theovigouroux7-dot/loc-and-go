@@ -12,6 +12,7 @@ import type {
   EventKind,
   CalendarItem,
   HistoryEvent,
+  Intervention,
   InventaireCoche,
   Module,
   Reception,
@@ -20,7 +21,7 @@ import type {
 } from "./types";
 import { DEFAULT_OFFRES } from "./status";
 import { TERME_DEFAUT, termes, type Termes } from "./terms";
-import { formatDate, nowIso, normalizeNumero, parseStatutLocation, today, uid } from "./utils";
+import { deviceId, formatDate, nowIso, normalizeNumero, parseStatutLocation, today, uid } from "./utils";
 import { clearPhotos } from "./photos";
 import { migrate, obligatoires } from "./inventory";
 import { applyRecords, deleteAllRecords, diffData, fetchRecords, remoteEnabled, setRemoteScope, sortData, upsertRecords, type RecordRow, type RemoteScope } from "./remote";
@@ -41,6 +42,7 @@ export function emptyData(): AppData {
     historique: [],
     rendezvous: [],
     commentaires: [],
+    interventions: [],
     parametres: {
       nomLoueur: "Mon entreprise de location",
       terme: TERME_DEFAUT,
@@ -177,6 +179,7 @@ interface StoreValue {
   createContract: (input: ContractInput, lignes: LineRequest[]) => string;
   updateContract: (id: string, patch: Partial<ContractInput>) => void;
   addLines: (contratId: string, lignes: LineRequest[]) => void;
+  deleteContract: (id: string) => ActionResult;
   setLineDateFin: (lineId: string, dateFin: string) => void;
   setContractDateFin: (contratId: string, dateFin: string) => void;
   setDeliveryDate: (contratId: string, ancienne: string, nouvelle: string) => void;
@@ -208,6 +211,13 @@ interface StoreValue {
   }) => ActionResult;
   requestReturn: (moduleIds: string[], dateSouhaitee: string, message: string) => ActionResult;
   setRequestHandled: (id: string, traitee: boolean) => void;
+  // Interventions
+  createIntervention: (input: { demandeId?: string; moduleIds: string[]; motif: string; datePrevue: string }) => ActionResult & { id?: string; numero?: string };
+  completeIntervention: (
+    id: string,
+    input: { technicien: string; signature: string; photos: string[]; commentaire: string; scanne: string[] },
+  ) => ActionResult;
+  deleteIntervention: (id: string) => void;
   // Planning
   addRendezvous: (input: Omit<CalendarItem, "id" | "creeLe">) => string;
   updateRendezvous: (id: string, patch: Partial<Omit<CalendarItem, "id" | "creeLe">>) => void;
@@ -663,6 +673,57 @@ export function StoreProvider({
           ],
         };
       });
+    },
+    [update],
+  );
+
+  const deleteContract = useCallback(
+    (id: string): ActionResult => {
+      const d = dataRef.current;
+      const contrat = d.contrats.find((c) => c.id === id);
+      if (!contrat) return { ok: false, error: "Contrat introuvable." };
+      const lignes = d.lignes.filter((l) => l.contratId === id);
+      // Matériel encore chez le client, ou revenu mais pas encore constaté : on garde la trace.
+      const sortis = lignes.filter((l) => ["en_cours", "retour_demande", "retournee"].includes(l.statut));
+      if (sortis.length > 0) {
+        const numeros = sortis
+          .map((l) => d.modules.find((m) => m.id === l.moduleId)?.numero)
+          .filter(Boolean)
+          .join(", ");
+        return {
+          ok: false,
+          error: `Impossible de supprimer ce contrat : ${T().n(sortis.length)} ${sortis.length > 1 ? "sont" : "est"} encore chez le client ou en attente de constat${numeros ? ` (${numeros})` : ""}. Enregistrez d'abord le retour et le constat.`,
+        };
+      }
+      const ligneIds = new Set(lignes.map((l) => l.id));
+      update((s) => {
+        const demandesSupprimees = new Set(
+          s.demandes
+            .filter((r) => ligneIds.has(r.ligneId) || (r.ligneIds ?? []).some((x) => ligneIds.has(x)))
+            .map((r) => r.id),
+        );
+        const cleLiee = (cle: string) =>
+          cle.startsWith(`liv-${id}-`) ||
+          cle.startsWith(`ret-${id}-`) ||
+          cle === `fin-${id}` ||
+          (cle.startsWith("sav-") && demandesSupprimees.has(cle.slice(4)));
+        return {
+          ...s,
+          contrats: s.contrats.filter((c) => c.id !== id),
+          lignes: s.lignes.filter((l) => l.contratId !== id),
+          // Le matériel réservé ou préparé pour ce contrat redevient disponible.
+          modules: s.modules.map((m) =>
+            m.ligneId && ligneIds.has(m.ligneId)
+              ? { ...m, ligneId: null, statut: ["reserve", "preparation", "pret"].includes(m.statut) ? "disponible" : m.statut }
+              : m,
+          ),
+          demandes: s.demandes.filter((r) => !demandesSupprimees.has(r.id)),
+          commentaires: s.commentaires.filter((c) => !cleLiee(c.eventKey)),
+          rendezvous: s.rendezvous.map((r) => (r.contratId === id ? { ...r, contratId: undefined } : r)),
+          historique: [makeEvent("contrat", `Contrat ${contrat.reference} supprimé`), ...s.historique],
+        };
+      });
+      return { ok: true };
     },
     [update],
   );
@@ -1173,6 +1234,98 @@ export function StoreProvider({
     [update],
   );
 
+  // --- Interventions ---------------------------------------------------------
+
+  const createIntervention = useCallback(
+    (input: { demandeId?: string; moduleIds: string[]; motif: string; datePrevue: string }): ActionResult & { id?: string; numero?: string } => {
+      const d = dataRef.current;
+      if (input.moduleIds.length === 0) return { ok: false, error: `Choisissez au moins ${T().un}.` };
+      if (!input.datePrevue) return { ok: false, error: "Indiquez la date de l'intervention." };
+      if (!input.motif.trim()) return { ok: false, error: "Décrivez ce qu'il faut faire." };
+      const demande = input.demandeId ? d.demandes.find((r) => r.id === input.demandeId) : undefined;
+      const premier = d.modules.find((m) => m.id === input.moduleIds[0]);
+      const ligne =
+        (demande && d.lignes.find((l) => l.id === demande.ligneId)) || (premier?.ligneId ? d.lignes.find((l) => l.id === premier.ligneId) : undefined);
+      const contrat = ligne ? d.contrats.find((c) => c.id === ligne.contratId) : undefined;
+      // N° de bordereau : INT-<année>-<n° d'ordre sur l'année>.
+      const annee = input.datePrevue.slice(0, 4) || today().slice(0, 4);
+      const prefixe = `INT-${annee}-`;
+      const dernier = d.interventions
+        .filter((i) => i.numero.startsWith(prefixe))
+        .reduce((max, i) => Math.max(max, parseInt(i.numero.slice(prefixe.length), 10) || 0), 0);
+      const numero = `${prefixe}${String(dernier + 1).padStart(4, "0")}`;
+      const intervention: Intervention = {
+        id: uid("int"),
+        numero,
+        demandeId: demande?.id,
+        contratId: contrat?.id,
+        moduleIds: input.moduleIds,
+        motif: input.motif.trim(),
+        datePrevue: input.datePrevue,
+        statut: "a_faire",
+        contratRef: contrat?.reference,
+        client: contrat?.client,
+        lieu: [contrat?.adresse, contrat?.ville].filter(Boolean).join(", "),
+        appareil: deviceId(),
+        creeLe: nowIso(),
+      };
+      update((s) => ({
+        ...s,
+        interventions: [intervention, ...s.interventions],
+        // La demande d'origine est prise en charge.
+        demandes: demande ? s.demandes.map((r) => (r.id === demande.id ? { ...r, traitee: true } : r)) : s.demandes,
+        historique: [
+          ...input.moduleIds.map((moduleId) =>
+            makeEvent("intervention", `Intervention ${numero} prévue le ${formatDate(input.datePrevue)} : ${intervention.motif}`, {
+              moduleId,
+              contratId: contrat?.id,
+            }),
+          ),
+          ...s.historique,
+        ],
+      }));
+      return { ok: true, id: intervention.id, numero };
+    },
+    [update],
+  );
+
+  const completeIntervention = useCallback(
+    (id: string, input: { technicien: string; signature: string; photos: string[]; commentaire: string; scanne: string[] }): ActionResult => {
+      const intervention = dataRef.current.interventions.find((i) => i.id === id);
+      if (!intervention) return { ok: false, error: "Intervention introuvable." };
+      if (intervention.statut === "realisee") return { ok: false, error: "Cette intervention est déjà validée." };
+      if (input.scanne.length === 0) return { ok: false, error: `Scannez d'abord le QR code ${T().du} sur place.` };
+      if (input.photos.length === 0) return { ok: false, error: "Ajoutez au moins une photo de l'intervention." };
+      if (!input.technicien.trim() || !input.signature) return { ok: false, error: "Indiquez votre nom et signez." };
+      const realisation = { ...input, technicien: input.technicien.trim(), commentaire: input.commentaire.trim(), faiteLe: nowIso() };
+      update((s) => ({
+        ...s,
+        interventions: s.interventions.map((i) => (i.id === id ? { ...i, statut: "realisee" as const, realisation } : i)),
+        historique: [
+          ...intervention.moduleIds.map((moduleId) =>
+            makeEvent("intervention", `Intervention ${intervention.numero} réalisée par ${realisation.technicien}`, {
+              moduleId,
+              contratId: intervention.contratId,
+            }),
+          ),
+          ...s.historique,
+        ],
+      }));
+      return { ok: true };
+    },
+    [update],
+  );
+
+  const deleteIntervention = useCallback(
+    (id: string) =>
+      update((s) => ({
+        ...s,
+        interventions: s.interventions.filter((i) => i.id !== id),
+        commentaires: s.commentaires.filter((c) => c.eventKey !== `int-${id}`),
+      })),
+    [update],
+  );
+
   // --- Divers ---------------------------------------------------------------
 
   const updateSettings = useCallback(
@@ -1208,6 +1361,7 @@ export function StoreProvider({
       createContract,
       updateContract,
       addLines,
+      deleteContract,
       setLineDateFin,
       setContractDateFin,
       setDeliveryDate,
@@ -1225,6 +1379,9 @@ export function StoreProvider({
       createRequest,
       requestReturn,
       setRequestHandled,
+      createIntervention,
+      completeIntervention,
+      deleteIntervention,
       addRendezvous,
       updateRendezvous,
       deleteRendezvous,
@@ -1247,6 +1404,7 @@ export function StoreProvider({
       createContract,
       updateContract,
       addLines,
+      deleteContract,
       setLineDateFin,
       setContractDateFin,
       setDeliveryDate,
@@ -1264,6 +1422,9 @@ export function StoreProvider({
       createRequest,
       requestReturn,
       setRequestHandled,
+      createIntervention,
+      completeIntervention,
+      deleteIntervention,
       addRendezvous,
       updateRendezvous,
       deleteRendezvous,

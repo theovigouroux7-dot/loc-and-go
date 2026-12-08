@@ -5,7 +5,7 @@ import { erreur, json, lireJson, route } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = new Set(["module", "contrat", "ligne", "demande", "event", "rdv", "commentaire", "settings", "tombstone"]);
+const KINDS = new Set(["module", "contrat", "ligne", "demande", "event", "rdv", "commentaire", "intervention", "settings", "tombstone"]);
 
 export const GET = route(async (req: NextRequest) => {
   const e = await espaceDeSession(req);
