@@ -90,17 +90,18 @@ dialog::backdrop{background:#0b1226aa}
 <div id="print"></div>
 <script>
 {
-const KEY='locandgo-testcrm-v2';
+const KEY='locandgo-testcrm-v3';
 const $=id=>document.getElementById(id);
 const val=id=>($(id)?.value??'').trim();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const eur=n=>(Number(n)||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const eur2=n=>(Number(n)||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const r2=n=>Math.round(n*100)/100;
 const pad=(n,l)=>String(n).padStart(l,'0');
 const fd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1,2)+'-'+pad(d.getDate(),2);
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
-const TODAY=fd(new Date());
+const REAL=fd(new Date());let TODAY=REAL;
 const fr=s=>s?pd(s).toLocaleDateString('fr-FR'):'—';
 const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return fd(d)};
 const days=(a,b)=>Math.max(0,Math.round((pd(b)-pd(a))/864e5)+1);
@@ -110,21 +111,26 @@ const mx=(a,b)=>a>b?a:b,mn=(a,b)=>a<b?a:b;
 let rs=7;const rnd=()=>(rs=rs*16807%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
 
 const REG={P5:['Prélèvement le 5 du mois suivant',-1],PDF:['Prélèvement à date de facture',0],P30:['Prélèvement à 30 jours date de facture',30],P45:['Prélèvement à 45 jours date de facture',45],V30:['Virement à 30 jours',30],V45:['Virement à 45 jours',45],MA:['Mandat administratif 30 jours',30]};
-const REGV={AC30:'Virement : 30 % d\'acompte à la commande, solde à la livraison',COMPT:'Comptant à la commande'};
+const REGV={AC30:'Virement : 30 % d\'acompte à la commande, solde à la livraison',COMPT:'Comptant à la livraison'};
 const echeance=(date,reg)=>{const r=REG[reg]||REG.V30;if(r[1]<0){const d=pd(date);return fd(new Date(d.getFullYear(),d.getMonth()+1,5))}return addD(date,r[1])};
+const MODE={loc:'Location',vente:'Vente',presta:'Prestation'};
+const MOM={debut:'à la livraison',retour:'au retour'};
 
+let S;
 /* ---------- données d'exemple ---------- */
 function seed(){
- rs=7;
- const S={v:2,seq:{C:1,P:1,D:1,K:1,F:1,O:1},user:'tv',
+ rs=7;TODAY=REAL;
+ S={v:3,seq:{C:1,P:1,D:1,K:1,F:1,O:1},user:'tv',sim:'',
   soc:{nom:'Votre société (exemple)',adresse:'12 rue de l\'Exemple',cp:'69330',ville:'Meyzieu',tel:'04 00 00 00 00',email:'contact@exemple.fr',siret:'000 000 000 00000',tva:'FR00000000000',iban:'FR76 0000 0000 0000 0000 0000 000'},
   com:[{id:'tv',nom:'Théo Vigouroux'},{id:'cb',nom:'Camille Bert'},{id:'ld',nom:'Lucas Dupré'}],
   agences:['Rhône-Alpes','Île-de-France','Grand Est'],
-  cat:[{code:'BAT600-B',lib:'Module BAT600 bureau 6,00 × 2,44 m',ref:120,cout:9500,lea:90},{code:'BAT600-V',lib:'Module BAT600 vestiaire',ref:110,cout:10500,lea:95},{code:'BAT600-S',lib:'Module BAT600 sanitaire',ref:160,cout:14000,lea:130},{code:'BAT600-R',lib:'Module BAT600 réfectoire',ref:115,cout:10000,lea:92},{code:'BAT600-SV',lib:'Module BAT600 sanitaire + vestiaire',ref:175,cout:15500,lea:140},{code:'CONT20',lib:'Conteneur maritime 20 pieds',ref:55,cout:2800,lea:0},{code:'CONT10',lib:'Conteneur de stockage 10 pieds',ref:40,cout:1900,lea:0},{code:'CLIM',lib:'Climatiseur mobile',ref:45,cout:900,lea:0},{code:'KITCH',lib:'Kitchenette équipée',ref:45,cout:1200,lea:0}],
+  cat:[{code:'BAT600-B',lib:'Module BAT600 bureau 6,00 × 2,44 m',ref:120,vente:14500,cout:9500,lea:90},{code:'BAT600-V',lib:'Module BAT600 vestiaire',ref:110,vente:15500,cout:10500,lea:95},{code:'BAT600-S',lib:'Module BAT600 sanitaire',ref:160,vente:21000,cout:14000,lea:130},{code:'BAT600-R',lib:'Module BAT600 réfectoire',ref:115,vente:15000,cout:10000,lea:92},{code:'BAT600-SV',lib:'Module BAT600 sanitaire + vestiaire',ref:175,vente:23000,cout:15500,lea:140},{code:'CONT20',lib:'Conteneur maritime 20 pieds',ref:55,vente:3900,cout:2800,lea:0},{code:'CONT10',lib:'Conteneur de stockage 10 pieds',ref:40,vente:2800,cout:1900,lea:0},{code:'CLIM',lib:'Climatiseur mobile',ref:45,vente:1300,cout:900,lea:0},{code:'KITCH',lib:'Kitchenette équipée',ref:45,vente:1700,cout:1200,lea:0}],
+  arts:[{code:'TRANS-A',lib:'Transport aller',pu:380,unite:'forfait',moment:'debut'},{code:'TRANS-R',lib:'Transport retour',pu:380,unite:'forfait',moment:'retour'},{code:'MONT',lib:'Montage par module',pu:180,unite:'module',moment:'debut'},{code:'DEMONT',lib:'Démontage par module',pu:150,unite:'module',moment:'retour'},{code:'GRUE',lib:'Grutage',pu:650,unite:'forfait',moment:'debut'},{code:'RACC',lib:'Raccordement électrique',pu:260,unite:'forfait',moment:'debut'},{code:'NETT',lib:'Nettoyage fin de location par module',pu:90,unite:'module',moment:'retour'}],
   units:[],clients:[],devis:[],contrats:[],factures:[],ors:[]};
  const qty={'BAT600-B':30,'BAT600-V':24,'BAT600-S':14,'BAT600-R':12,'BAT600-SV':8,CONT20:20,CONT10:10,CLIM:30,KITCH:16};
- let un=1;
- for(const c of S.cat)for(let i=0;i<qty[c.code];i++)S.units.push({id:'u'+un,num:pad(10000+un*7,5),code:c.code,agence:i%4===3?'Île-de-France':i%7===6?'Grand Est':'Rhône-Alpes',statut:'dispo',cout:c.cout,lea:i%2?c.lea:0,achat:(2016+i%9)+'-'+pad(1+i%12,2)+'-10',dispoDepuis:addD(TODAY,-ri(3,160)),sorties:0}),un++;
+ const base={BAT:13000,CONT:20000,CLIM:30000,KITCH:31000};let bat=0,cont=0,cl=0,ki=0;
+ for(const c of S.cat)for(let i=0;i<qty[c.code];i++){const n=c.code.startsWith('BAT')?base.BAT+bat++:c.code.startsWith('CONT')?base.CONT+cont++:c.code==='CLIM'?base.CLIM+cl++:base.KITCH+ki++;
+  S.units.push({id:'u'+n,num:String(n),code:c.code,agence:i%4===3?'Île-de-France':i%7===6?'Grand Est':'Rhône-Alpes',statut:'dispo',cout:c.cout,lea:i%2?c.lea:0,achat:(2016+i%9)+'-'+pad(1+i%12,2)+'-10',dispoDepuis:addD(TODAY,-ri(3,160)),sorties:0})}
  const P1=['Bâti','TP','Construction','Menuiserie','Électricité','Plomberie','Charpente','Terrassement','Démolition','Maçonnerie','Logistique','Transports','Industrie','Couverture','Peinture'];
  const P2=['Rhône','Dauphiné','Savoie','Alpes','Lyonnaise','du Centre','Martin','Durand','Bernard','Petit','Roux','Morel','Fournier','Girard','Bonnet','Dupont','Lambert','Fontaine','Rousseau','Vincent','Chevalier','Garnier','Faure','Mercier'];
  const F=['SAS','SARL','SA','EURL'];
@@ -136,72 +142,115 @@ function seed(){
  for(let i=0;i<420;i++){const v=pick(V),pn=pick(PN),ln=pick(LN),nom=pick(P1)+' '+pick(P2);
   S.clients.push({id:'c'+i,type:'prospect',num:'P'+pad(S.seq.P++,5),nom:nom+' '+pick(F),adresse:ri(1,180)+' '+pick(R),cp:v[1],ville:v[0],pays:'France',activite:pick(DOM),contact:pn+' '+ln,fonction:pick(['Gérant','Conducteur de travaux','Responsable achats','Directeur','Assistante']),mobile:'06 '+pad(ri(0,99),2)+' '+pad(ri(0,99),2)+' '+pad(ri(0,99),2)+' '+pad(ri(0,99),2),email:norm(pn)[0]+'.'+norm(ln)+'@'+norm(nom).replace(/[^a-z]/g,'')+'.fr',by:pick(['tv','tv','cb','ld']),cree:addD(TODAY,-ri(0,1100))})}
  const toCli=c=>{c.type='client';c.num='C'+pad(S.seq.C++,5);Object.assign(c,{forme:c.nom.split(' ').pop(),siret:ri(300,899)+' '+ri(100,999)+' '+ri(100,999)+' 000'+ri(10,99),tva:'FR'+ri(10,99)+ri(100000000,999999999),telFixe:'04 '+pad(ri(10,99),2)+' 00 00 00',factAdr:c.adresse,factCp:c.cp,factVille:c.ville,factPays:'France',factEmail:'compta@'+c.email.split('@')[1],comptaTel:'',comptaEmail:'compta@'+c.email.split('@')[1],regLoc:pick(['P5','P30','V30','V45','P45']),regVente:'AC30',rib:true,kbis:true,ass:10,dech:1,envoi:'email',regroup:'contrat',bc:false})};
- // contrats historiques, en cours, réservés
- const free=code=>S.units.filter(u=>u.code===code&&u.statut==='dispo');
  for(let i=0;i<46;i++){
-  const cl=S.clients[i*7];if(cl.type==='prospect')toCli(cl);
+  const c=S.clients[i*7];if(c.type==='prospect')toCli(c);
   const kind=i<10?'fini':i<40?'actif':'resa';
   let deb,fin;
   if(kind==='fini'){deb=addD(TODAY,-ri(240,420));fin=addD(deb,ri(40,200))}
   else if(kind==='actif'){deb=addD(TODAY,-ri(5,230));fin=addD(TODAY,ri(20,260))}
   else{deb=addD(TODAY,ri(4,45));fin=addD(deb,ri(60,240))}
   const v=pick(V);const codes=[...new Set([pick(S.cat).code,pick(S.cat).code,pick(['CLIM','KITCH','BAT600-B'])])].slice(0,ri(1,3));
-  const lignes=codes.map(code=>{const c=S.cat.find(x=>x.code===code);return{code,qte:ri(1,3),prix:Math.round(c.ref*(.85+rnd()*.2))}});
-  const d={id:'d'+S.seq.D,num:'D'+pad(S.seq.D++,6),clientId:cl.id,ch:{nom:'Chantier '+v[0],adresse:ri(1,90)+' '+pick(R),cp:v[1],ville:v[0],contact:pick(PN)+' '+pick(LN),tel:'06 00 00 00 '+pad(ri(10,99),2)},debut:deb,fin,retour:fin,lignes,statut:'converti',date:addD(deb,-ri(10,40)),by:cl.by};
+  const lignes=codes.map(code=>({mode:'loc',code,qte:ri(1,3),prix:Math.round(CAT(code).ref*(.85+rnd()*.2))}));
+  const nm=lignes.reduce((s,l)=>s+(l.code.startsWith('BAT')?l.qte:0),0);
+  lignes.push({mode:'presta',code:'TRANS-A',qte:1,prix:380},{mode:'presta',code:'TRANS-R',qte:1,prix:380});if(nm)lignes.push({mode:'presta',code:'MONT',qte:nm,prix:180});
+  const d={id:'d'+S.seq.D,num:'D'+pad(S.seq.D++,6),clientId:c.id,ch:{nom:'Chantier '+v[0],adresse:ri(1,90)+' '+pick(R),cp:v[1],ville:v[0],contact:pick(PN)+' '+pick(LN),tel:'06 00 00 00 '+pad(ri(10,99),2)},debut:deb,fin,retour:fin,lignes,statut:'converti',date:addD(deb,-ri(10,40)),by:c.by};
   S.devis.push(d);
-  const k={id:'k'+S.seq.K,num:'K'+pad(S.seq.K++,6),devisId:d.id,devisNum:d.num,clientId:cl.id,ch:{...d.ch},debut:deb,fin,retour:fin,statut:kind==='fini'?'termine':kind==='actif'?'actif':'reserve',factJusqu:null,demandes:[],by:d.by,date:d.date,lignes:[]};
-  for(const l of lignes){const pool=kind==='fini'?S.units.filter(u=>u.code===l.code).slice(ri(0,4)):free(l.code);const us=pool.slice(0,l.qte);if(!us.length)continue;
-   us.forEach(u=>{if(kind==='fini'){u.sorties++;if(u.statut==='dispo'&&fin>u.dispoDepuis)u.dispoDepuis=fin}else if(kind==='actif'){u.statut='loue';u.sorties++}else u.statut='reserve'});
-   k.lignes.push({code:l.code,prix:l.prix,units:us.map(u=>({id:u.id,demande:null,retour:kind==='fini'?fin:null}))})}
-  d.contratId=k.id;S.contrats.push(k);
-  if(kind==='actif'&&i%5===0){const all=k.lignes.flatMap(l=>l.units);const dd=addD(TODAY,ri(3,20));all.slice(0,Math.ceil(all.length/2)).forEach(u=>u.demande=dd);k.demandes.push({date:dd,n:Math.ceil(all.length/2),note:'Fin de phase gros œuvre',le:addD(TODAY,-2)})}
+  const k=mkContrat(d);
+  if(kind==='fini'){k.lignes.forEach(l=>l.units.forEach(u=>{const un=U(u.id);un.statut='dispo';u.retour=fin;un.sorties++;if(fin>un.dispoDepuis)un.dispoDepuis=fin}))}
+  if(kind!=='resa')startK(k,deb);
+  if(kind==='fini')k.statut='termine';
+  if(kind==='actif'&&i%5===0){const all=k.lignes.flatMap(l=>l.units);const dd=addD(TODAY,ri(3,20)),sel=all.slice(0,Math.ceil(all.length/2));sel.forEach(u=>u.demande=dd);k.demandes.push({date:dd,units:sel.map(u=>u.id),note:'Fin de phase gros œuvre',le:addD(TODAY,-2)})}
  }
- // factures
- for(const k of S.contrats.filter(k=>k.statut!=='reserve')){let g=0;while(g++<30){const from=k.factJusqu?addD(k.factJusqu,1):k.debut;const to=mn(endM(from),kEnd(k,S));if(from>kEnd(k,S)||to>=TODAY)break;facturer(S,k,addD(to,1))}}
- S.factures.forEach((f,i)=>{if(f.echeance<addD(TODAY,-10)&&i%11!==0)f.statut='payee'});
- // devis ouverts
- for(let i=0;i<30;i++){const cl=pick(S.clients.slice(0,300)),v=pick(V),deb=addD(TODAY,ri(5,90));const st=pick(['brouillon','envoye','envoye','envoye','refuse']);
-  S.devis.push({id:'d'+S.seq.D,num:'D'+pad(S.seq.D++,6),clientId:cl.id,ch:{nom:'Chantier '+v[0],adresse:ri(1,90)+' '+pick(R),cp:v[1],ville:v[0],contact:pick(PN)+' '+pick(LN),tel:''},debut:deb,fin:addD(deb,ri(60,300)),retour:null,lignes:[{code:pick(S.cat).code,qte:ri(1,6),prix:0}].map(l=>({...l,prix:S.cat.find(c=>c.code===l.code).ref})),statut:st,date:addD(TODAY,-ri(0,55)),by:pick(['tv','cb','ld'])})}
+ // une vente de conteneur
+ {const c=S.clients[3*7];const deb=addD(TODAY,-20);const d={id:'d'+S.seq.D,num:'D'+pad(S.seq.D++,6),clientId:c.id,ch:{nom:'Stockage atelier',adresse:c.adresse,cp:c.cp,ville:c.ville,contact:c.contact,tel:''},debut:deb,fin:deb,retour:deb,lignes:[{mode:'vente',code:'CONT20',qte:2,prix:3900},{mode:'presta',code:'TRANS-A',qte:1,prix:380}],statut:'converti',date:addD(deb,-15),by:'tv'};S.devis.push(d);const k=mkContrat(d);acompte(k,d.date);startK(k,deb)}
+ runAuto();
+ S.factures.forEach((f,i)=>{if(f.statut==='emise'&&f.echeance<addD(TODAY,-10)&&i%11!==0)f.statut='payee'});
+ for(let i=0;i<30;i++){const c=pick(S.clients.slice(0,300)),v=pick(V),deb=addD(TODAY,ri(5,90));const st=pick(['brouillon','envoye','envoye','envoye','refuse']);const code=pick(S.cat).code;
+  S.devis.push({id:'d'+S.seq.D,num:'D'+pad(S.seq.D++,6),clientId:c.id,ch:{nom:'Chantier '+v[0],adresse:ri(1,90)+' '+pick(R),cp:v[1],ville:v[0],contact:pick(PN)+' '+pick(LN),tel:''},debut:deb,fin:addD(deb,ri(60,300)),retour:null,lignes:[{mode:'loc',code,qte:ri(1,6),prix:CAT(code).ref},{mode:'presta',code:'TRANS-A',qte:1,prix:380},{mode:'presta',code:'TRANS-R',qte:1,prix:380}],statut:st,date:addD(TODAY,-ri(0,55)),by:pick(['tv','cb','ld'])})}
  S.devis.forEach(d=>d.retour=d.retour||d.fin);
- // atelier
  S.units.filter(u=>u.statut==='dispo').filter((u,i)=>i%23===5).forEach(u=>{u.statut='atelier';S.ors.push({id:'o'+S.seq.O,num:'OR'+pad(S.seq.O++,5),unitId:u.id,motif:pick(['Contrôle retour chantier','Porte extérieure à reprendre','Remplacement chasse d\'eau','Nettoyage complet','Reprise électrique tableau']),statut:pick(['afaire','encours']),estime:ri(40,600),reel:0,date:addD(TODAY,-ri(1,25))})});
  return S}
 
 /* ---------- règles métier ---------- */
-const CAT=code=>S.cat.find(c=>c.code===code)||{code,lib:code,ref:0,cout:0,lea:0};
+const CAT=code=>S.cat.find(c=>c.code===code)||{code,lib:code,ref:0,vente:0,cout:0,lea:0};
+const ART=code=>S.arts.find(c=>c.code===code)||{code,lib:code,pu:0,unite:'forfait',moment:'debut'};
+const ITEM=(mode,code)=>mode==='presta'?ART(code):CAT(code);
 const coutMois=u=>u.lea||u.cout/120;
 const plancher=code=>{const c=CAT(code);return Math.ceil((c.lea||c.cout/120)*1.25)};
 const U=id=>S.units.find(u=>u.id===id)||{num:'?',code:'?'};
 const CL=id=>S.clients.find(c=>c.id===id)||{nom:'?',num:''};
 const COM=id=>(S.com.find(c=>c.id===id)||{nom:'—'}).nom;
-function kEnd(k,St=S){return k.lignes.flatMap(l=>l.units).reduce((m,u)=>mx(m,u.retour||k.fin),'0')}
+const freeU=code=>S.units.filter(u=>u.code===code&&u.statut==='dispo').sort((a,b)=>a.num<b.num?-1:1);
+const kEnd=k=>k.lignes.flatMap(l=>l.units).reduce((m,u)=>mx(m,u.retour||k.fin),'0');
 const uEnd=(k,u)=>u.retour||k.fin;
-const devisTotal=d=>d.lignes.reduce((s,l)=>s+l.prix*l.qte*days(d.debut,d.fin)/30,0);
-const kTotal=k=>k.lignes.reduce((s,l)=>s+l.units.reduce((t,u)=>t+l.prix*days(k.debut,uEnd(k,u))/30,0),0);
+const allBack=k=>k.lignes.length>0&&k.lignes.every(l=>l.units.every(u=>u.retour));
+const lineAmt=(l,d)=>l.mode==='loc'?l.prix*l.qte*days(d.debut,d.fin)/30:l.prix*l.qte;
+const devisLoc=d=>d.lignes.filter(l=>l.mode==='loc').reduce((s,l)=>s+lineAmt(l,d),0);
+const devisAutre=d=>d.lignes.filter(l=>l.mode!=='loc').reduce((s,l)=>s+lineAmt(l,d),0);
+const devisTotal=d=>devisLoc(d)+devisAutre(d);
+const kTotal=k=>k.lignes.reduce((s,l)=>s+l.units.reduce((t,u)=>t+l.prix*days(k.debut,uEnd(k,u))/30,0),0)+k.uniques.reduce((s,x)=>s+x.prix*x.qte,0);
 const kFact=k=>S.factures.filter(f=>f.contratId===k.id).reduce((s,f)=>s+f.ht,0);
-function facturer(St,k,date){
- const from=k.factJusqu?addD(k.factJusqu,1):k.debut,end=kEnd(k,St);
- if(from>end)return null;
- const to=mn(endM(from),end),cl=St.clients.find(c=>c.id===k.clientId);
- const lignes=[];
+const nextBill=k=>{if(k.statut==='termine'&&!k.uniques.some(x=>!x.facture&&x.mode==='presta'))return null;const from=k.factJusqu?addD(k.factJusqu,1):k.debut;if(!k.lignes.length||from>kEnd(k))return null;return addD(endM(from),1)};
+
+function mkContrat(d){
+ const k={id:'k'+S.seq.K+'_'+Math.floor(rnd()*1e6),num:'K'+pad(S.seq.K++,6),devisId:d.id,devisNum:d.num,clientId:d.clientId,ch:{...d.ch},debut:d.debut,fin:d.fin,retour:d.retour||d.fin,statut:'reserve',factJusqu:null,demandes:[],by:d.by,date:TODAY,lignes:[],uniques:[],acompte:null};
+ for(const l of d.lignes){
+  if(l.mode==='loc'){const us=freeU(l.code).slice(0,l.qte);us.forEach(u=>u.statut='reserve');if(us.length)k.lignes.push({code:l.code,prix:l.prix,units:us.map(u=>({id:u.id,demande:null,retour:null}))})}
+  else{const it=ITEM(l.mode,l.code);const x={mode:l.mode,code:l.code,lib:it.lib,qte:l.qte,prix:l.prix,moment:l.mode==='presta'?it.moment:'debut',facture:null,units:[]};
+   if(l.mode==='vente'){const us=freeU(l.code).slice(0,l.qte);us.forEach(u=>u.statut='reserve');x.units=us.map(u=>u.id)}
+   k.uniques.push(x)}}
+ S.contrats.push(k);d.statut='converti';d.contratId=k.id;return k}
+
+function newFact(k,date,lignes,extra={}){
+ const ht=r2(lignes.reduce((s,l)=>s+l.m,0)),n=S.seq.F++,cl=CL(k.clientId);
+ const f={id:'f'+n+'_'+Math.floor(rnd()*1e6),num:'F'+pd(date).getFullYear()+'-'+pad(n,5),date,echeance:extra.vente?date:echeance(date,cl.regLoc),clientId:k.clientId,contratId:k.id,contratNum:k.num,devisNum:k.devisNum,lignes,ht,tva:r2(ht*.2),statut:'emise',...extra};
+ S.factures.push(f);return f}
+// facture d'acompte 30 % sur la vente
+function acompte(k,date){const v=k.uniques.filter(x=>x.mode==='vente');if(!v.length||CL(k.clientId).regVente!=='AC30'||k.acompte)return null;
+ const tot=v.reduce((s,x)=>s+x.prix*x.qte,0);const f=newFact(k,date,[{lib:'Acompte 30 % sur vente : '+v.map(x=>x.qte+' × '+x.code).join(', '),m:r2(tot*.3)}],{type:'acompte',vente:true});k.acompte={id:f.id,m:f.ht};return f}
+// facture de vente / prestations à la livraison
+function factVente(k,date){
+ const sel=k.uniques.filter(x=>!x.facture&&(x.mode==='vente'||(!k.lignes.length&&x.mode==='presta')));if(!sel.length)return null;
+ const lignes=sel.map(x=>({lib:x.code+' · '+x.lib,qte:x.qte,pu:x.prix,m:r2(x.prix*x.qte)}));
+ if(k.acompte&&sel.some(x=>x.mode==='vente'))lignes.push({lib:'Déduction acompte déjà facturé',m:-k.acompte.m});
+ const f=newFact(k,date,lignes,{type:'vente',vente:true});sel.forEach(x=>x.facture=f.id);return f}
+// facture mensuelle de location à terme échu
+function facturer(k,date){
+ const from=k.factJusqu?addD(k.factJusqu,1):k.debut,end=kEnd(k);
+ if(!k.lignes.length||from>end)return null;
+ const to=mn(endM(from),end),cl=CL(k.clientId),lignes=[];
  for(const l of k.lignes){let j=0,n=0;for(const u of l.units){const e=mn(to,uEnd(k,u));if(e>=from){j+=days(from,e);n++}}
-  if(n)lignes.push({lib:l.code+' · '+((St.cat.find(c=>c.code===l.code)||{}).lib||''),qte:n,pu:l.prix,j:Math.round(j/n),m:Math.round(l.prix*j/30*100)/100})}
+  if(n)lignes.push({lib:l.code+' · '+CAT(l.code).lib+' du '+fr(from)+' au '+fr(to),qte:n,pu:l.prix,j:Math.round(j/n),m:r2(l.prix*j/30)})}
  const loc=lignes.reduce((s,l)=>s+l.m,0);
- if(cl.ass)lignes.push({lib:'Assurance '+cl.ass+' %',m:Math.round(loc*cl.ass)/100});
- if(cl.dech)lignes.push({lib:'Participation traitement des déchets '+cl.dech+' %',m:Math.round(loc*cl.dech)/100});
- const ht=Math.round(lignes.reduce((s,l)=>s+l.m,0)*100)/100,n=St.seq.F++;
- const f={id:'f'+n,num:'F'+pd(date).getFullYear()+'-'+pad(n,5),date,echeance:echeance(date,cl.regLoc),clientId:k.clientId,contratId:k.id,contratNum:k.num,devisNum:k.devisNum,du:from,au:to,lignes,ht,tva:Math.round(ht*20)/100,statut:'emise'};
- St.factures.push(f);k.factJusqu=to;return f}
+ if(cl.ass)lignes.push({lib:'Assurance '+cl.ass+' %',m:r2(loc*cl.ass/100)});
+ if(cl.dech)lignes.push({lib:'Participation traitement des déchets '+cl.dech+' %',m:r2(loc*cl.dech/100)});
+ const done=allBack(k)&&end<=to,pr=k.uniques.filter(x=>x.mode==='presta'&&!x.facture&&(x.moment==='debut'||done));
+ pr.forEach(x=>lignes.push({lib:x.code+' · '+x.lib,qte:x.qte,pu:x.prix,m:r2(x.prix*x.qte)}));
+ const f=newFact(k,date,lignes,{type:'location',du:from,au:to});pr.forEach(x=>x.facture=f.id);k.factJusqu=to;return f}
+function startK(k,date){
+ if(k.statut!=='reserve')return;k.statut='actif';
+ k.lignes.forEach(l=>l.units.forEach(u=>{const un=U(u.id);if(!u.retour){un.statut='loue';un.sorties=(un.sorties||0)+1}}));
+ k.uniques.filter(x=>x.mode==='vente').forEach(x=>x.units.forEach(id=>U(id).statut='vendu'));
+ factVente(k,date);
+ if(!k.lignes.length)k.statut='termine'}
+// automatismes : démarrage à la date de début, facture le 1er du mois suivant
+function runAuto(){let n=0;
+ for(const k of S.contrats){if(k.statut==='reserve'&&k.debut<=TODAY){startK(k,k.debut);n++}
+  let g=0;while(k.statut!=='reserve'&&g++<40){const from=k.factJusqu?addD(k.factJusqu,1):k.debut;if(!k.lignes.length||from>kEnd(k)||endM(from)>=TODAY)break;facturer(k,addD(endM(from),1));n++}
+  if(k.statut==='actif'&&allBack(k)&&k.factJusqu&&k.factJusqu>=kEnd(k)&&!k.uniques.some(x=>x.mode==='presta'&&!x.facture))k.statut='termine'}
+ return n}
 function newOR(unitId,motif){const n=S.seq.O++;S.ors.push({id:'o'+n+'_'+Date.now(),num:'OR'+pad(n,5),unitId,motif,statut:'afaire',estime:0,reel:0,date:TODAY})}
 
-let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||S.v!==2)S=seed();
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||S.v!==3)S=seed();
+TODAY=S.sim||REAL;runAuto();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};save();
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
 
-const TAG={brouillon:['Brouillon',''],envoye:['Envoyé','t-blue'],refuse:['Refusé','t-bad'],converti:['Converti','t-ok'],reserve:['Réservé','t-blue'],actif:['En cours','t-or'],termine:['Terminé',''],emise:['À encaisser','t-or'],impayee:['Impayée','t-bad'],payee:['Payée','t-ok'],avoir:['Avoir','t-bad'],dispo:['Disponible','t-ok'],loue:['En location','t-or'],atelier:['Atelier','t-bad'],hs:['Hors service',''],afaire:['À faire','t-blue'],encours:['En cours','t-or'],fini:['Terminé','t-ok'],client:['Client','t-ok'],prospect:['Prospect','t-blue']};
+const TAG={brouillon:['Brouillon',''],envoye:['Envoyé','t-blue'],refuse:['Refusé','t-bad'],converti:['Converti','t-ok'],reserve:['Réservé','t-blue'],actif:['En cours','t-or'],termine:['Terminé',''],emise:['À encaisser','t-or'],impayee:['Impayée','t-bad'],payee:['Payée','t-ok'],avoir:['Avoir','t-bad'],dispo:['Disponible','t-ok'],loue:['En location','t-or'],atelier:['Atelier','t-bad'],hs:['Hors service',''],vendu:['Vendu',''],afaire:['À faire','t-blue'],encours:['En cours','t-or'],fini:['Terminé','t-ok'],client:['Client','t-ok'],prospect:['Prospect','t-blue']};
 const fStat=f=>f.statut==='emise'&&f.echeance<TODAY?'impayee':f.statut;
 const tag=s=>`<span class="tag ${TAG[s]?.[1]||''}">${TAG[s]?.[0]||esc(s)}</span>`;
+const fType=f=>f.statut==='avoir'?'Avoir':f.type==='acompte'?'Acompte vente':f.type==='vente'?'Vente / prestations':'Location';
 
 /* ---------- navigation ---------- */
 const VIEWS=[['dash','Tableau de bord'],['clients','Clients'],['devis','Devis'],['contrats','Contrats'],['parc','Parc'],['atelier','Atelier'],['factures','Factures'],['param','Paramètres']];
@@ -209,18 +258,21 @@ let view='dash';const Q={};
 function go(v){view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
 function renderNav(){
  $('nav').innerHTML='<div class="logo">Loc <b>and</b> Go</div>'+VIEWS.map(([k,n])=>`<a href="#${k}" class="${k===view?'on':''}" data-v="${k}">${n}</a>`).join('')+
- `<div class="navfoot">Connecté en tant que<select id="usr">${S.com.map(c=>`<option value="${c.id}" ${c.id===S.user?'selected':''}>${esc(c.nom)}</option>`).join('')}</select>Version de test, données d'exemple enregistrées dans ce navigateur.<br><br><button id="rst">Réinitialiser les données</button></div>`;
+ `<div class="navfoot">Connecté en tant que<select id="usr">${S.com.map(c=>`<option value="${c.id}" ${c.id===S.user?'selected':''}>${esc(c.nom)}</option>`).join('')}</select>${S.sim?`<b style="color:var(--or)">Date simulée : ${fr(S.sim)}</b><br>`:''}Version de test, données d'exemple enregistrées dans ce navigateur.<br><br><button id="rst">Réinitialiser les données</button></div>`;
  $('nav').querySelectorAll('a').forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.v)});
  $('usr').onchange=()=>{S.user=$('usr').value;save()};
- $('rst').onclick=()=>{S=seed();save();render();toast('Données réinitialisées')}}
+ $('rst').onclick=()=>{seed();TODAY=REAL;save();render();toast('Données réinitialisées')}}
 const V={};
 function render(){renderNav();V[view]();save()}
 function open(t,h){$('dt').textContent=t;$('db').innerHTML=h;if(!$('dlg').open)$('dlg').showModal();$('db').scrollTop=0}
 $('dx').onclick=()=>$('dlg').close();
-const fld=(k,l,v,o={})=>`<label class="${o.req?'req':''} ${o.wide?'wide':''}">${l}${o.opts?`<select id="f_${k}">${o.opts.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(v??'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`:o.area?`<textarea id="f_${k}">${esc(v)}</textarea>`:`<input id="f_${k}" type="${o.type||'text'}" value="${esc(v)}" ${o.list?`list="${o.list}"`:''} ${o.ph?`placeholder="${esc(o.ph)}"`:''}>`}</label>`;
+const fld=(k,l,v,o={})=>`<label class="${o.req?'req':''} ${o.wide?'wide':''}">${l}${o.opts?`<select id="f_${k}">${o.opts.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(v??'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`:o.area?`<textarea id="f_${k}" ${o.ph?`placeholder="${esc(o.ph)}"`:''}>${esc(v)}</textarea>`:`<input id="f_${k}" type="${o.type||'text'}" value="${esc(v)}" ${o.list?`list="${o.list}"`:''} ${o.ph?`placeholder="${esc(o.ph)}"`:''}>`}</label>`;
 const searchBox=(id,fields,extra='')=>`<form class="search" id="${id}">${fields}<div class="btns"><button class="btn n" type="submit">Rechercher</button><button class="btn g" type="button" id="${id}_clr">Effacer</button>${extra}</div></form>`;
-function bindSearch(id,keys,run){const f=$(id);f.onsubmit=e=>{e.preventDefault();Q[id]={};keys.forEach(k=>Q[id][k]=val('f_'+k));run()};$(id+'_clr').onclick=()=>{delete Q[id];run()}}
+function bindSearch(id,keys,run){$(id).onsubmit=e=>{e.preventDefault();Q[id]={};keys.forEach(k=>Q[id][k]=val('f_'+k));run()};$(id+'_clr').onclick=()=>{delete Q[id];run()}}
 const has=(a,b)=>!b||norm(a).includes(norm(b));
+const markErr=keys=>{document.querySelectorAll('#db .err').forEach(e=>e.classList.remove('err'));keys.forEach(k=>$('f_'+k)?.classList.add('err'))};
+const LBL={nom:'raison sociale',adresse:'adresse',cp:'code postal',ville:'ville',siret:'SIRET',factEmail:'e-mail de facturation',regLoc:'règlement location',cli:'client',chn:'nom du chantier',cha:'adresse du chantier',chc:'code postal du chantier',chv:'ville du chantier'};
+const missMsg=m=>'À remplir : '+m.map(k=>LBL[k]||k).join(', ');
 
 /* ---------- impression PDF ---------- */
 function printDoc(title,html){$('print').innerHTML=html;const t=document.title;document.title=title;setTimeout(()=>{window.print();document.title=t},50)}
@@ -228,7 +280,7 @@ const socBlock=()=>`<div><h1>${esc(S.soc.nom)}</h1>${esc(S.soc.adresse)}<br>${es
 const socFoot=()=>`<div class="pfoot">${esc(S.soc.nom)} · SIRET ${esc(S.soc.siret)} · TVA ${esc(S.soc.tva)} · IBAN ${esc(S.soc.iban)}</div>`;
 function printList(title,tableId){const t=$(tableId);if(!t)return toast('Rien à exporter');printDoc(title,`<div class="ph">${socBlock()}<div class="pt"><b>${esc(title)}</b>Édité le ${fr(TODAY)}</div></div>${t.outerHTML}`)}
 const cliBox=c=>`<div><small>Client</small><b>${esc(c.nom)}</b> (${c.num})<br>${esc(c.factAdr||c.adresse)}<br>${esc(c.factCp||c.cp)} ${esc(c.factVille||c.ville)}${c.siret?'<br>SIRET '+esc(c.siret):''}${c.tva?' · TVA '+esc(c.tva):''}</div>`;
-const chBox=ch=>`<div><small>Chantier</small><b>${esc(ch.nom)}</b><br>${esc(ch.adresse)}<br>${esc(ch.cp)} ${esc(ch.ville)}${ch.contact?'<br>Contact : '+esc(ch.contact)+' '+esc(ch.tel):''}</div>`;
+const chBox=ch=>`<div><small>Chantier / adresse de livraison</small><b>${esc(ch.nom)}</b><br>${esc(ch.adresse)}<br>${esc(ch.cp)} ${esc(ch.ville)}${ch.contact?'<br>Contact : '+esc(ch.contact)+' '+esc(ch.tel):''}</div>`;
 
 /* ---------- tableau de bord ---------- */
 const DF={ag:'',code:'',per:'90'};
@@ -236,12 +288,11 @@ V.dash=()=>{
  const m0=startM(TODAY),m1=endM(TODAY);
  const chif=S.devis.filter(d=>d.date>=m0);
  let locM=0;for(const k of S.contrats.filter(k=>k.statut!=='reserve'))for(const l of k.lignes)for(const u of l.units){const a=mx(k.debut,m0),b=mn(uEnd(k,u),m1);if(b>=a)locM+=l.prix*days(a,b)/30}
- const factM=S.factures.filter(f=>f.date>=m0).reduce((s,f)=>s+f.ht,0);
+ const venteM=S.factures.filter(f=>f.date>=m0&&f.vente).reduce((s,f)=>s+f.ht,0);
  const imp=S.factures.filter(f=>fStat(f)==='impayee'),aEch=S.factures.filter(f=>fStat(f)==='emise');
  const ttc=a=>a.reduce((s,f)=>s+f.ht+f.tva,0);
- // filtre
  const per=+DF.per,from=addD(TODAY,-per);
- const units=S.units.filter(u=>(!DF.ag||u.agence===DF.ag)&&(!DF.code||u.code===DF.code)),ids=new Set(units.map(u=>u.id));
+ const units=S.units.filter(u=>u.statut!=='vendu'&&(!DF.ag||u.agence===DF.ag)&&(!DF.code||u.code===DF.code)),ids=new Set(units.map(u=>u.id));
  const parcActif=units.filter(u=>u.statut!=='hs'),loues=units.filter(u=>u.statut==='loue');
  let loyer=0,refL=0,sorties=0;const durs=[];
  for(const k of S.contrats){for(const l of k.lignes)for(const u of l.units){if(!ids.has(u.id))continue;
@@ -258,11 +309,13 @@ V.dash=()=>{
   return{c,n:us.length,l:us.filter(u=>u.statut==='loue').length,r:us.filter(u=>u.statut==='reserve').length,a:us.filter(u=>u.statut==='atelier').length,rev,cout:us.reduce((s,u)=>s+coutMois(u),0)}}).filter(x=>x.n);
  const maxM=Math.max(1,...codes.map(x=>Math.max(x.rev,x.cout)));
  const ret=S.contrats.filter(k=>k.statut==='actif').flatMap(k=>k.lignes.flatMap(l=>l.units.filter(u=>!u.retour&&ids.has(u.id)).map(u=>({k,u,d:u.demande||k.retour,dem:!!u.demande})))).filter(x=>x.d<=addD(TODAY,30)).sort((a,b)=>a.d<b.d?-1:1);
- const livs=S.contrats.filter(k=>k.statut==='reserve'&&k.debut<=addD(TODAY,30));
+ const livs=S.contrats.filter(k=>k.statut==='reserve'&&k.debut<=addD(TODAY,30)).sort((a,b)=>a.debut<b.debut?-1:1);
+ const n1=(x,u)=>x.toLocaleString('fr-FR',{maximumFractionDigits:1})+u;
  $('main').innerHTML=`<div class="head"><div><h1>Tableau de bord</h1><p class="sub">Au ${fr(TODAY)}, connecté en tant que ${esc(COM(S.user))}.</p></div><div class="btns"><button class="btn g" id="pdfD">Exporter en PDF</button><button class="btn" id="nd">Nouveau devis</button></div></div>
  <div class="kpis">
-  <div class="kpi big"><small>Location ce mois-ci</small><b>${eur(locM)}</b><em>loyers HT du mois · ${eur(factM)} déjà facturés</em></div>
-  <div class="kpi"><small>Chiffrage ce mois-ci</small><b>${eur(chif.reduce((s,d)=>s+devisTotal(d),0))}</b><em>${chif.length} devis émis depuis le ${fr(m0)}</em></div>
+  <div class="kpi big"><small>Location ce mois-ci</small><b>${eur(locM)}</b><em>loyers HT du mois en cours</em></div>
+  <div class="kpi"><small>Ventes et prestations ce mois-ci</small><b>${eur(venteM)}</b><em>facturé HT depuis le ${fr(m0)}</em></div>
+  <div class="kpi"><small>Chiffrage ce mois-ci</small><b>${eur(chif.reduce((s,d)=>s+devisTotal(d),0))}</b><em>${chif.length} devis émis</em></div>
   <div class="kpi ${imp.length?'alert':''}"><small>Impayés (échéance dépassée)</small><b>${eur(ttc(imp))}</b><em>${imp.length} facture${imp.length>1?'s':''} TTC · ${eur(ttc(aEch))} à échoir</em></div>
  </div>
  <h2>Gestion de parc</h2>
@@ -270,12 +323,12 @@ V.dash=()=>{
  <div class="kpis">
   <div class="kpi"><small>Taux d'occupation</small><b>${pct(loues.length,parcActif.length)} %</b><em>${loues.length} loués sur ${parcActif.length} (hors HS)</em></div>
   <div class="kpi"><small>Occupation financière</small><b>${pct(loyer,refPot)} %</b><em>loyers réels / parc entier au tarif réf.</em></div>
-  <div class="kpi"><small>Rendement annuel du parc</small><b>${(valeur?Math.round(1000*loyer*12/valeur)/10:0).toLocaleString('fr-FR')} %</b><em>loyers × 12 / valeur d'achat ${eur(valeur)}</em></div>
+  <div class="kpi"><small>Rendement annuel du parc</small><b>${n1(valeur?100*loyer*12/valeur:0,' %')}</b><em>loyers × 12 / valeur d'achat ${eur(valeur)}</em></div>
   <div class="kpi ${loyer<cout?'alert':''}"><small>Marge mensuelle sur le parc</small><b>${eur(loyer-cout)}</b><em>${eur(loyer)} loyers − ${eur(cout)} coûts</em></div>
   <div class="kpi"><small>Remise moyenne accordée</small><b>${refL?Math.round(100*(refL-loyer)/refL):0} %</b><em>prix pratiqués vs tarif de référence</em></div>
-  <div class="kpi"><small>Rotation sur la période</small><b>${units.length?(sorties/units.length).toLocaleString('fr-FR',{maximumFractionDigits:2}):0}</b><em>${sorties} sorties / ${units.length} équipements</em></div>
-  <div class="kpi"><small>Durée moyenne de location</small><b>${durs.length?(Math.round(durs.reduce((a,b)=>a+b,0)/durs.length/30*10)/10).toLocaleString('fr-FR')+' mois':'—'}</b><em>${durs.length} retours sur la période</em></div>
-  <div class="kpi ${atel.length?'':''}"><small>Immobilisé en atelier</small><b>${atel.length}</b><em>${atelJ} jours en moyenne</em></div>
+  <div class="kpi"><small>Rotation sur la période</small><b>${n1(units.length?sorties/units.length:0,'')}</b><em>${sorties} sorties / ${units.length} équipements</em></div>
+  <div class="kpi"><small>Durée moyenne de location</small><b>${durs.length?n1(durs.reduce((a,b)=>a+b,0)/durs.length/30,' mois'):'—'}</b><em>${durs.length} retours sur la période</em></div>
+  <div class="kpi"><small>Immobilisé en atelier</small><b>${atel.length}</b><em>${atelJ} jours en moyenne</em></div>
   <div class="kpi ${dorm.length?'alert':''}"><small>Équipements dormants</small><b>${dorm.length}</b><em>disponibles depuis plus de 60 jours</em></div>
   <div class="kpi"><small>Transformation des devis</small><b>${tx} %</b><em>${dec.length} devis tranchés sur la période</em></div>
  </div>
@@ -286,20 +339,19 @@ V.dash=()=>{
   <div class="leg"><span><i style="background:var(--bar)"></i>Loyers mensuels</span><span><i style="background:#9aa6c2"></i>Coût mensuel (leasing, ou achat amorti sur 10 ans)</span></div></div>
  </div>
  <div class="two">
-  <div><h2>Retours dans les 30 jours</h2>${ret.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>N° de parc</th><th>Contrat</th><th>Chantier</th></tr></thead><tbody>${ret.slice(0,15).map(x=>`<tr class="click" data-k="${x.k.id}"><td data-l="Date">${fr(x.d)} ${x.dem?tag('envoye').replace('Envoyé','Demandé'):''}</td><td data-l="N° de parc">${U(x.u.id).code} ${U(x.u.id).num}</td><td data-l="Contrat">${x.k.num}</td><td data-l="Chantier">${esc(x.k.ch.ville)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun retour prévu.</div>'}
+  <div><h2>Retours dans les 30 jours</h2>${ret.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>N° de parc</th><th>Contrat</th><th>Chantier</th></tr></thead><tbody>${ret.slice(0,15).map(x=>`<tr class="click" data-k="${x.k.id}"><td data-l="Date">${fr(x.d)} ${x.dem?'<span class="tag t-blue">Demandé</span>':''}</td><td data-l="N° de parc">${U(x.u.id).code} ${U(x.u.id).num}</td><td data-l="Contrat">${x.k.num}</td><td data-l="Chantier">${esc(x.k.ch.ville)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun retour prévu.</div>'}
   <h2>Livraisons dans les 30 jours</h2>${livs.length?`<div class="scroll"><table class="stack"><tbody>${livs.map(k=>`<tr class="click" data-k="${k.id}"><td data-l="Date">${fr(k.debut)}</td><td data-l="Contrat">${k.num}</td><td data-l="Client">${esc(CL(k.clientId).nom)}</td><td data-l="Ville">${esc(k.ch.ville)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucune livraison prévue.</div>'}</div>
   <div><h2>Dormants à relouer en priorité</h2>${dorm.length?`<div class="scroll"><table class="stack"><thead><tr><th>N° de parc</th><th>Agence</th><th class="num">Dispo depuis</th></tr></thead><tbody>${dorm.slice(0,15).map(u=>`<tr><td data-l="N° de parc">${u.code} ${u.num}</td><td data-l="Agence">${esc(u.agence)}</td><td data-l="Dispo depuis" class="num">${days(u.dispoDepuis,TODAY)} j</td></tr>`).join('')}</tbody></table></div>${dorm.length>15?`<p class="count">et ${dorm.length-15} autres.</p>`:''}`:'<div class="empty">Aucun équipement dormant.</div>'}</div>
  </div>`;
  ['ag','code','per'].forEach(k=>$('f_'+k).onchange=()=>{DF[k]=val('f_'+k);V.dash()});
  $('nd').onclick=()=>devisForm();
- $('pdfD').onclick=()=>{printDoc('Tableau de bord',`<div class="ph">${socBlock()}<div class="pt"><b>Tableau de bord</b>${fr(TODAY)}</div></div>${$('main').querySelector('.kpis').outerHTML}<h2>Gestion de parc</h2>${$('main').querySelectorAll('.kpis')[1].outerHTML}`)};
+ $('pdfD').onclick=()=>{const ks=$('main').querySelectorAll('.kpis');printDoc('Tableau de bord',`<div class="ph">${socBlock()}<div class="pt"><b>Tableau de bord</b>${fr(TODAY)}</div></div>${ks[0].outerHTML}<h2>Gestion de parc</h2>${ks[1].outerHTML}`)};
  $('main').querySelectorAll('[data-k]').forEach(r=>r.onclick=()=>kView(r.dataset.k))};
 
 /* ---------- clients ---------- */
 V.clients=()=>{
- const q=Q.qc;
- let res=[];
- if(q)res=S.clients.filter(c=>(!q.ty||c.type===q.ty)&&(has(c.nom+' '+c.num+' '+c.contact,q.tx))&&(!q.cp||c.cp.startsWith(q.cp))&&has(c.ville,q.vi)&&has(c.adresse,q.ad)&&(!q.by||c.by===q.by)&&(!q.d1||c.cree>=q.d1)&&(!q.d2||c.cree<=q.d2)).sort((a,b)=>a.cree<b.cree?1:-1);
+ const q=Q.qc;let res=[];
+ if(q)res=S.clients.filter(c=>(!q.ty||c.type===q.ty)&&has(c.nom+' '+c.num+' '+c.contact,q.tx)&&(!q.cp||String(c.cp||'').startsWith(q.cp))&&has(c.ville,q.vi)&&has(c.adresse,q.ad)&&(!q.by||c.by===q.by)&&(!q.d1||c.cree>=q.d1)&&(!q.d2||c.cree<=q.d2)).sort((a,b)=>a.cree<b.cree?1:-1);
  const g=q||{};
  $('main').innerHTML=`<div class="head"><div><h1>Clients et prospects</h1><p class="sub">${S.clients.filter(c=>c.type==='client').length} clients et ${S.clients.filter(c=>c.type==='prospect').length} prospects enregistrés.</p></div><button class="btn" id="np">Nouveau prospect</button></div>
  ${searchBox('qc',fld('tx','Nom, n° ou contact',g.tx)+fld('ty','Type',g.ty,{opts:[['','Clients et prospects'],['client','Clients'],['prospect','Prospects']]})+fld('cp','Code postal',g.cp,{ph:'69 ou 69330'})+fld('vi','Ville',g.vi)+fld('ad','Adresse',g.ad)+fld('by','Créé par',g.by,{opts:[['','Tous les commerciaux'],...S.com.map(c=>[c.id,c.nom])]})+fld('d1','Créé du',g.d1,{type:'date'})+fld('d2','au',g.d2,{type:'date'}),q?'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>':'')}
@@ -309,33 +361,34 @@ V.clients=()=>{
  if($('pdfL'))$('pdfL').onclick=()=>printList('Liste clients et prospects','tl');
  $('main').querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>clientForm(r.dataset.id))};
 
-const CLI_REQ=['nom','adresse','cp','ville','siret','contact','mobile','factAdr','factCp','factVille','factEmail','regLoc'];
+const PRO_REQ=['nom'],CLI_REQ=['nom','adresse','cp','ville','siret','factEmail','regLoc'];
 function clientForm(id,convert,then){
  const c=id?S.clients.find(x=>x.id===id):{type:'prospect',pays:'France',by:S.user,cree:TODAY,ass:10,dech:1,regLoc:'V30',regVente:'AC30',envoi:'email',regroup:'contrat',factPays:'France'};
- const full=convert||c.type==='client';const r=k=>full&&CLI_REQ.includes(k);
- const ident=`<h3 class="sec">Identité</h3><div class="grid">${fld('nom','Raison sociale',c.nom,{req:1})}${full?fld('forme','Forme juridique',c.forme,{ph:'SAS, SARL…'}):''}${fld('activite','Activité',c.activite)}${fld('adresse','Adresse',c.adresse,{req:1,wide:0})}${fld('cp','Code postal',c.cp,{req:1})}${fld('ville','Ville',c.ville,{req:1})}${fld('pays','Pays',c.pays)}${full?fld('siret','SIRET',c.siret,{req:1})+fld('tva','N° TVA intracommunautaire',c.tva):''}</div>
- <h3 class="sec">Contact</h3><div class="grid">${fld('contact','Interlocuteur',c.contact,{req:r('contact')})}${fld('fonction','Fonction',c.fonction)}${full?fld('telFixe','Tél. fixe',c.telFixe):''}${fld('mobile','Tél. mobile',c.mobile,{req:r('mobile')})}${fld('email','E-mail',c.email,{type:'email'})}</div>`;
- const fact=full?`<h3 class="sec">Facturation <button class="btn g s" type="button" id="cpad" style="margin-left:8px">Reprendre l'adresse</button></h3><div class="grid">${fld('factAdr','Adresse de facturation',c.factAdr,{req:1})}${fld('factCp','Code postal',c.factCp,{req:1})}${fld('factVille','Ville',c.factVille,{req:1})}${fld('factPays','Pays',c.factPays)}${fld('factEmail','E-mail d\'envoi des factures',c.factEmail,{req:1,type:'email'})}${fld('envoi','Mode de transmission',c.envoi,{opts:[['email','E-mail'],['courrier','Courrier'],['pa','Plateforme agréée (facture électronique)']]})}${fld('regroup','Regroupement des factures',c.regroup,{opts:[['contrat','Une facture par contrat'],['client','Une facture par client et par mois']]})}<label class="chk"><input type="checkbox" id="f_bc" ${c.bc?'checked':''}>Bon de commande requis sur facture</label></div>
+ const full=convert||c.type==='client',REQ=full?CLI_REQ:PRO_REQ,r=k=>REQ.includes(k);
+ if(full){c.ass??=10;c.dech??=1;c.regLoc??='V30';c.regVente??='AC30';c.envoi??='email';c.regroup??='contrat'}
+ const ident=`<h3 class="sec">Identité</h3><div class="grid">${fld('nom','Raison sociale',c.nom,{req:1})}${full?fld('forme','Forme juridique',c.forme,{ph:'SAS, SARL…'}):''}${fld('activite','Activité',c.activite)}${fld('adresse','Adresse',c.adresse,{req:r('adresse')})}${fld('cp','Code postal',c.cp,{req:r('cp')})}${fld('ville','Ville',c.ville,{req:r('ville')})}${fld('pays','Pays',c.pays)}${full?fld('siret','SIRET',c.siret,{req:1})+fld('tva','N° TVA intracommunautaire',c.tva):''}</div>
+ <h3 class="sec">Contact</h3><div class="grid">${fld('contact','Interlocuteur',c.contact)}${fld('fonction','Fonction',c.fonction)}${full?fld('telFixe','Tél. fixe',c.telFixe):''}${fld('mobile','Tél. mobile',c.mobile)}${fld('email','E-mail',c.email,{type:'email'})}</div>`;
+ const fact=full?`<h3 class="sec">Facturation <button class="btn g s" type="button" id="cpad" style="margin-left:8px">Reprendre l'adresse</button></h3><div class="grid">${fld('factAdr','Adresse de facturation',c.factAdr)}${fld('factCp','Code postal',c.factCp)}${fld('factVille','Ville',c.factVille)}${fld('factPays','Pays',c.factPays)}${fld('factEmail','E-mail d\'envoi des factures',c.factEmail,{req:1,type:'email'})}${fld('envoi','Mode de transmission',c.envoi,{opts:[['email','E-mail'],['courrier','Courrier'],['pa','Plateforme agréée (facture électronique)']]})}${fld('regroup','Regroupement des factures',c.regroup,{opts:[['contrat','Une facture par contrat'],['client','Une facture par client et par mois']]})}<label class="chk"><input type="checkbox" id="f_bc" ${c.bc?'checked':''}>Bon de commande requis sur facture</label></div>
+ <p class="hint">Sans adresse de facturation, c'est l'adresse principale qui sera utilisée.</p>
  <h3 class="sec">Service comptabilité</h3><div class="grid">${fld('comptaTel','Ligne directe',c.comptaTel)}${fld('comptaEmail','E-mail',c.comptaEmail,{type:'email'})}</div>
- <h3 class="sec">Modalités de règlement et conditions</h3><div class="grid">${fld('regLoc','Client location',c.regLoc,{req:1,opts:Object.entries(REG).map(([k,v])=>[k,v[0]])})}${fld('regVente','Client vente',c.regVente,{opts:Object.entries(REGV)})}${fld('ass','Assurance %',c.ass,{type:'number'})}${fld('dech','Déchets %',c.dech,{type:'number'})}<label class="chk"><input type="checkbox" id="f_rib" ${c.rib?'checked':''}>RIB reçu</label><label class="chk"><input type="checkbox" id="f_kbis" ${c.kbis?'checked':''}>Extrait K-bis reçu</label></div>`:'';
+ <h3 class="sec">Modalités de règlement et conditions</h3><div class="grid">${fld('regLoc','Client location (facture mensuelle)',c.regLoc,{req:1,opts:Object.entries(REG).map(([k,v])=>[k,v[0]])})}${fld('regVente','Client vente',c.regVente,{opts:Object.entries(REGV)})}${fld('ass','Assurance %',c.ass,{type:'number'})}${fld('dech','Déchets %',c.dech,{type:'number'})}<label class="chk"><input type="checkbox" id="f_rib" ${c.rib?'checked':''}>RIB reçu</label><label class="chk"><input type="checkbox" id="f_kbis" ${c.kbis?'checked':''}>Extrait K-bis reçu</label></div>`:'';
  const hist=id?`<h3 class="sec">Historique</h3>${S.devis.filter(d=>d.clientId===id).slice(-8).reverse().map(d=>`<div style="padding:3px 0;font-size:14px">${d.num} · ${esc(d.ch.nom)} · ${eur(devisTotal(d))} ${tag(d.statut)}</div>`).join('')||'<p class="sub">Aucun devis.</p>'}`:'';
  open(convert?'Convertir en client · '+c.nom:id?c.num+' · '+c.nom:'Nouveau prospect',`${convert?'<p class="sub">Complète la fiche d\'ouverture de compte. Les champs marqués d\'une étoile sont obligatoires.</p>':''}${ident}${fact}<p class="note">Créé le ${fr(c.cree)} par ${esc(COM(c.by))}</p>${hist}
  <div class="acts"><button class="btn" id="sv">${convert?'Valider et convertir en client':'Enregistrer'}</button>${id&&c.type==='prospect'&&!convert?'<button class="btn n" id="cv">Convertir en client</button>':''}${id&&!convert?'<button class="btn g" id="dv">Créer un devis</button><button class="btn g" id="pdf">Exporter en PDF</button>':''}</div>`);
  if($('cpad'))$('cpad').onclick=()=>{$('f_factAdr').value=val('f_adresse');$('f_factCp').value=val('f_cp');$('f_factVille').value=val('f_ville');$('f_factPays').value=val('f_pays')};
  $('sv').onclick=()=>{
   const keys=['nom','forme','activite','adresse','cp','ville','pays','siret','tva','contact','fonction','telFixe','mobile','email','factAdr','factCp','factVille','factPays','factEmail','envoi','regroup','comptaTel','comptaEmail','regLoc','regVente'];
-  const miss=(full?CLI_REQ:['nom','adresse','cp','ville']).filter(k=>$('f_'+k)&&!val('f_'+k));
-  document.querySelectorAll('#db .err').forEach(e=>e.classList.remove('err'));miss.forEach(k=>$('f_'+k).classList.add('err'));
-  if(miss.length)return toast(miss.length+' champ'+(miss.length>1?'s':'')+' obligatoire'+(miss.length>1?'s':'')+' à remplir');
+  const miss=REQ.filter(k=>!val('f_'+k));markErr(miss);if(miss.length)return toast(missMsg(miss));
   const o=id?c:{id:'c'+Date.now(),type:'prospect',num:'P'+pad(S.seq.P++,5),by:S.user,cree:TODAY};
   keys.forEach(k=>{if($('f_'+k))o[k]=val('f_'+k)});
-  if($('f_ass')){o.ass=+val('f_ass')||0;o.dech=+val('f_dech')||0;o.rib=$('f_rib').checked;o.kbis=$('f_kbis').checked;o.bc=$('f_bc').checked}
-  if(convert&&o.type==='prospect'){o.type='client';o.num='C'+pad(S.seq.C++,5);if(o.ass==null)o.ass=10;if(o.dech==null)o.dech=1}
+  if($('f_ass')){o.ass=+val('f_ass')||0;o.dech=+val('f_dech')||0;o.rib=$('f_rib').checked;o.kbis=$('f_kbis').checked;o.bc=$('f_bc').checked;
+   if(!o.factAdr){o.factAdr=o.adresse;o.factCp=o.cp;o.factVille=o.ville;o.factPays=o.pays}}
+  if(convert&&o.type==='prospect'){o.type='client';o.num='C'+pad(S.seq.C++,5)}
   if(!id)S.clients.push(o);$('dlg').close();render();toast(convert?o.nom+' est client '+o.num:'Fiche enregistrée');if(then)then(o)};
  if($('cv'))$('cv').onclick=()=>clientForm(id,true);
  if($('dv'))$('dv').onclick=()=>devisForm(null,id);
  if($('pdf'))$('pdf').onclick=()=>printDoc('Fiche '+c.num,`<div class="ph">${socBlock()}<div class="pt"><b>Fiche ${c.type}</b>${c.num}<br>${fr(TODAY)}</div></div>
-  <table><tbody>${[['Raison sociale',c.nom],['Forme',c.forme],['Activité',c.activite],['Adresse',c.adresse+', '+c.cp+' '+c.ville+' '+(c.pays||'')],['SIRET',c.siret],['TVA',c.tva],['Interlocuteur',(c.contact||'')+' '+(c.fonction?'('+c.fonction+')':'')],['Téléphones',[c.telFixe,c.mobile].filter(Boolean).join(' · ')],['E-mail',c.email],['Adresse de facturation',c.factAdr?c.factAdr+', '+c.factCp+' '+c.factVille:''],['E-mail factures',c.factEmail],['Comptabilité',[c.comptaTel,c.comptaEmail].filter(Boolean).join(' · ')],['Règlement location',REG[c.regLoc]?.[0]],['Règlement vente',REGV[c.regVente]],['Assurance / déchets',c.type==='client'?c.ass+' % / '+c.dech+' %':''],['Pièces',c.type==='client'?(c.rib?'RIB reçu':'RIB manquant')+' · '+(c.kbis?'K-bis reçu':'K-bis manquant'):''],['Créé',fr(c.cree)+' par '+COM(c.by)]].filter(x=>x[1]).map(([a,b])=>`<tr><th style="width:30%">${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>${socFoot()}`)}
+  <table><tbody>${[['Raison sociale',c.nom],['Forme',c.forme],['Activité',c.activite],['Adresse',[c.adresse,c.cp,c.ville,c.pays].filter(Boolean).join(' ')],['SIRET',c.siret],['TVA',c.tva],['Interlocuteur',(c.contact||'')+' '+(c.fonction?'('+c.fonction+')':'')],['Téléphones',[c.telFixe,c.mobile].filter(Boolean).join(' · ')],['E-mail',c.email],['Adresse de facturation',c.factAdr?c.factAdr+', '+c.factCp+' '+c.factVille:''],['E-mail factures',c.factEmail],['Comptabilité',[c.comptaTel,c.comptaEmail].filter(Boolean).join(' · ')],['Règlement location',c.type==='client'?REG[c.regLoc]?.[0]:''],['Règlement vente',c.type==='client'?REGV[c.regVente]:''],['Assurance / déchets',c.type==='client'?c.ass+' % / '+c.dech+' %':''],['Pièces',c.type==='client'?(c.rib?'RIB reçu':'RIB manquant')+' · '+(c.kbis?'K-bis reçu':'K-bis manquant'):''],['Créé',fr(c.cree)+' par '+COM(c.by)]].filter(x=>x[1]&&String(x[1]).trim()).map(([a,b])=>`<tr><th style="width:30%">${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>${socFoot()}`)}
 
 /* ---------- devis ---------- */
 V.devis=()=>{
@@ -344,45 +397,57 @@ V.devis=()=>{
  $('main').innerHTML=`<div class="head"><div><h1>Devis</h1><p class="sub">${S.devis.filter(d=>d.statut==='envoye').length} devis en attente de réponse.</p></div><button class="btn" id="nd">Nouveau devis</button></div>
  ${searchBox('qd',fld('nu','N° de devis',q.nu)+fld('cl','Client (nom ou n°)',q.cl)+fld('vi','Ville ou CP du chantier',q.vi)+fld('st','Statut',q.st,{opts:[['','Tous'],...['brouillon','envoye','converti','refuse'].map(s=>[s,TAG[s][0]])]})+fld('by','Commercial',q.by,{opts:[['','Tous'],...S.com.map(c=>[c.id,c.nom])]}),'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>')}
  <p class="count">${res.length} devis${res.length>50?', 50 plus récents affichés':''}</p>
- <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th class="num">Montant HT</th></tr></thead><tbody>
- ${res.slice(0,50).map(d=>`<tr class="click" data-id="${d.id}"><td data-l="N°">${d.num}</td><td data-l="Date">${fr(d.date)}</td><td data-l="Client">${esc(CL(d.clientId).nom)}</td><td data-l="Chantier">${esc(d.ch.cp)} ${esc(d.ch.ville)}</td><td data-l="Période">${fr(d.debut)} → ${fr(d.fin)}</td><td data-l="Statut">${tag(d.statut)}</td><td data-l="Montant" class="num">${eur(devisTotal(d))}</td></tr>`).join('')}</tbody></table></div>`;
+ <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th class="num">Location HT</th><th class="num">Vente et presta. HT</th></tr></thead><tbody>
+ ${res.slice(0,50).map(d=>`<tr class="click" data-id="${d.id}"><td data-l="N°">${d.num}</td><td data-l="Date">${fr(d.date)}</td><td data-l="Client">${esc(CL(d.clientId).nom)}</td><td data-l="Chantier">${esc(d.ch.cp)} ${esc(d.ch.ville)}</td><td data-l="Période">${fr(d.debut)} → ${fr(d.fin)}</td><td data-l="Statut">${tag(d.statut)}</td><td data-l="Location" class="num">${eur(devisLoc(d))}</td><td data-l="Vente et presta." class="num">${eur(devisAutre(d))}</td></tr>`).join('')}</tbody></table></div>`;
  bindSearch('qd',['nu','cl','vi','st','by'],V.devis);
  $('nd').onclick=()=>devisForm();$('pdfL').onclick=()=>printList('Liste des devis','tl');
  $('main').querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>devisForm(r.dataset.id))};
 
 const cliList=()=>`<datalist id="cliL">${S.clients.map(c=>`<option value="${esc(c.num+' · '+c.nom+' · '+c.ville)}">`).join('')}</datalist>`;
 const cliFrom=s=>S.clients.find(c=>s.startsWith(c.num+' '));
-const chFields=ch=>`<h3 class="sec">Chantier</h3><div class="grid">${fld('chn','Nom du chantier',ch.nom,{req:1})}${fld('cha','Adresse',ch.adresse,{req:1})}${fld('chc','Code postal',ch.cp,{req:1})}${fld('chv','Ville',ch.ville,{req:1})}${fld('chk','Contact sur place',ch.contact)}${fld('cht','Tél. du contact',ch.tel)}</div>`;
+const chFields=ch=>`<h3 class="sec">Chantier (adresse de livraison)</h3><div class="grid">${fld('chn','Nom du chantier',ch.nom,{req:1})}${fld('cha','Adresse',ch.adresse,{req:1})}${fld('chc','Code postal',ch.cp,{req:1})}${fld('chv','Ville',ch.ville,{req:1})}${fld('chk','Contact sur place',ch.contact)}${fld('cht','Tél. du contact',ch.tel)}</div>`;
 const readCh=()=>({nom:val('f_chn'),adresse:val('f_cha'),cp:val('f_chc'),ville:val('f_chv'),contact:val('f_chk'),tel:val('f_cht')});
-const dateFields=o=>`<h3 class="sec">Dates</h3><div class="grid">${fld('de','Début de location',o.debut,{type:'date',req:1})}${fld('fi','Fin de location (facturation)',o.fin,{type:'date',req:1})}${fld('re','Retour prévu (enlèvement)',o.retour,{type:'date'})}</div>`;
-function lineRow(l,i,o){const p=plancher(l.code),dispo=S.units.filter(u=>u.code===l.code&&u.statut==='dispo').length;
- return`<tr><td style="min-width:13em"><select data-i="${i}" data-k="code" ${o.lockCode?'disabled':''}>${S.cat.map(c=>`<option value="${c.code}" ${c.code===l.code?'selected':''}>${esc(c.code)} · ${esc(c.lib)}</option>`).join('')}</select><div class="hint">${dispo} disponible${dispo>1?'s':''} en stock</div></td>
- <td style="width:5.5em"><input type="number" min="1" data-i="${i}" data-k="qte" value="${l.qte}" ${o.lockQte?'disabled':''}></td>
- <td style="width:9em"><input type="number" min="0" data-i="${i}" data-k="prix" value="${l.prix}"><div class="hint ${l.prix<p?'bad':''}">réf. ${CAT(l.code).ref} € · plancher ${p} €</div></td>
- <td class="num">${eur(o.amount(l))}</td><td>${o.lockCode?'':`<button class="btn g s" data-del="${i}" aria-label="Supprimer la ligne">×</button>`}</td></tr>`}
+const dateFields=o=>`<h3 class="sec">Dates</h3><div class="grid">${fld('de','Début de location / livraison',o.debut,{type:'date',req:1})}${fld('fi','Fin de location (facturation)',o.fin,{type:'date',req:1})}${fld('re','Retour prévu (enlèvement)',o.retour,{type:'date'})}</div><p class="hint">Le contrat démarre tout seul à la date de début. La location est facturée chaque mois à terme échu, le 1er du mois suivant. Ventes et prestations sont facturées une seule fois.</p>`;
+const defPrix=(mode,code)=>mode==='loc'?CAT(code).ref:mode==='vente'?CAT(code).vente:ART(code).pu;
+function lineRow(l,i,o){
+ const items=l.mode==='presta'?S.arts:S.cat,dispo=l.mode==='presta'?0:freeU(l.code).length,p=plancher(l.code);
+ const hint=l.mode==='loc'?`<div class="hint">${dispo} dispo</div>`:l.mode==='vente'?`<div class="hint">${dispo} dispo · sort du parc</div>`:`<div class="hint">facturé ${MOM[ART(l.code).moment]}</div>`;
+ const ph=l.mode==='loc'?`<div class="hint ${l.prix<p?'bad':''}">réf. ${CAT(l.code).ref} € · plancher ${p} €</div>`:l.mode==='vente'?`<div class="hint">prix de vente ${CAT(l.code).vente} €</div>`:`<div class="hint">tarif ${ART(l.code).pu} € / ${esc(ART(l.code).unite)}</div>`;
+ return`<tr><td style="width:8.5em"><select data-i="${i}" data-k="mode">${Object.entries(MODE).map(([k,v])=>`<option value="${k}" ${k===l.mode?'selected':''}>${v}</option>`).join('')}</select></td>
+ <td style="min-width:13em"><select data-i="${i}" data-k="code">${items.map(c=>`<option value="${esc(c.code)}" ${c.code===l.code?'selected':''}>${esc(c.code)} · ${esc(c.lib)}</option>`).join('')}</select>${hint}</td>
+ <td style="width:5.5em"><input type="number" min="1" data-i="${i}" data-k="qte" value="${l.qte}"></td>
+ <td style="width:9em"><input type="number" min="0" data-i="${i}" data-k="prix" value="${l.prix}">${ph}</td>
+ <td class="num">${eur(o.amount(l))}<div class="hint">${l.mode==='loc'?'sur la durée':'une fois'}</div></td><td><button class="btn g s" data-del="${i}" aria-label="Supprimer la ligne">×</button></td></tr>`}
+const LHEAD='<thead><tr><th>Type</th><th>Article</th><th>Qté</th><th>Prix HT</th><th class="num">Montant</th><th></th></tr></thead>';
+function bindLines(arr,draw){
+ $('ln').querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{const l=arr[e.dataset.i],k=e.dataset.k;
+  if(k==='mode'){l.mode=e.value;l.code=(e.value==='presta'?S.arts:S.cat)[0].code;l.prix=defPrix(l.mode,l.code)}
+  else if(k==='code'){l.code=e.value;l.prix=defPrix(l.mode,l.code)}else l[k]=+e.value;draw()});
+ $('ln').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{arr.splice(+b.dataset.del,1);draw()})}
 
 function devisForm(id,cid){
  const d0=id?S.devis.find(x=>x.id===id):null;
- const d=d0?JSON.parse(JSON.stringify(d0)):{clientId:cid||'',ch:{nom:'',adresse:'',cp:'',ville:'',contact:'',tel:''},debut:addD(TODAY,14),fin:addD(TODAY,104),retour:addD(TODAY,104),lignes:[{code:S.cat[0].code,qte:1,prix:S.cat[0].ref}],statut:'brouillon',by:S.user};
  if(d0&&d0.statut==='converti')return kView(d0.contratId);
+ const d=d0?JSON.parse(JSON.stringify(d0)):{clientId:cid||'',ch:{nom:'',adresse:'',cp:'',ville:'',contact:'',tel:''},debut:addD(TODAY,14),fin:addD(TODAY,104),retour:addD(TODAY,104),lignes:[{mode:'loc',code:S.cat[0].code,qte:1,prix:S.cat[0].ref},{mode:'presta',code:'TRANS-A',qte:1,prix:ART('TRANS-A').pu},{mode:'presta',code:'TRANS-R',qte:1,prix:ART('TRANS-R').pu}],statut:'brouillon',by:S.user};
  const c0=d.clientId?CL(d.clientId):null;
  open(d0?'Devis '+d0.num+' · '+TAG[d0.statut][0]:'Nouveau devis',`${cliList()}<div class="grid">${fld('cli','Client ou prospect',c0?c0.num+' · '+c0.nom+' · '+c0.ville:'',{req:1,list:'cliL',wide:1,ph:'Tape un nom, un n° ou une ville'})}</div>
  ${chFields(d.ch)}${dateFields(d)}
- <h3 class="sec">Matériel</h3><div class="scroll"><table class="lines"><thead><tr><th>Équipement</th><th>Qté</th><th>Prix / mois</th><th class="num">Montant</th><th></th></tr></thead><tbody id="ln"></tbody></table></div>
- <button class="btn g s" id="al" style="margin-top:8px">Ajouter une ligne</button>
- <div class="total"><span>Durée <b id="dur"></b></span><span>Total HT <b id="tot"></b></span></div>
+ <h3 class="sec">Lignes du devis</h3><div class="scroll"><table class="lines">${LHEAD}<tbody id="ln"></tbody></table></div>
+ <div class="btns" style="margin-top:8px"><button class="btn g s" id="al">Ajouter une location</button><button class="btn g s" id="av">Ajouter une vente</button><button class="btn g s" id="ap">Ajouter une prestation</button></div>
+ <div class="total"><span>Durée <b id="dur"></b></span><span>Location HT <b id="tl1"></b></span><span>Vente et prestations HT <b id="tl2"></b></span></div>
  <div class="acts"><button class="btn" id="sv">Enregistrer</button>${d0?`<button class="btn g" id="se">Marquer envoyé</button><button class="btn n" id="ac">Accepté, créer le contrat</button><button class="btn r" id="rf">Refusé</button><button class="btn g" id="pdf">Exporter en PDF</button>`:''}</div>`);
  const draw=()=>{d.debut=val('f_de');d.fin=val('f_fi');
-  $('ln').innerHTML=d.lignes.map((l,i)=>lineRow(l,i,{amount:l=>l.prix*l.qte*days(d.debut,d.fin)/30})).join('');
-  $('dur').textContent=(days(d.debut,d.fin)/30).toLocaleString('fr-FR',{maximumFractionDigits:1})+' mois';$('tot').textContent=eur(devisTotal(d));
-  $('ln').querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{const l=d.lignes[e.dataset.i];if(e.dataset.k==='code'){l.code=e.value;l.prix=CAT(e.value).ref}else l[e.dataset.k]=+e.value;draw()});
-  $('ln').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{d.lignes.splice(+b.dataset.del,1);draw()})};
- draw();$('f_de').onchange=()=>{draw()};$('f_fi').onchange=()=>{if(!val('f_re')||val('f_re')<val('f_fi'))$('f_re').value=val('f_fi');draw()};
- $('al').onclick=()=>{d.lignes.push({code:S.cat[1].code,qte:1,prix:S.cat[1].ref});draw()};
+  $('ln').innerHTML=d.lignes.map((l,i)=>lineRow(l,i,{amount:l=>lineAmt(l,d)})).join('');
+  $('dur').textContent=(days(d.debut,d.fin)/30).toLocaleString('fr-FR',{maximumFractionDigits:1})+' mois';$('tl1').textContent=eur(devisLoc(d));$('tl2').textContent=eur(devisAutre(d));
+  bindLines(d.lignes,draw)};
+ draw();$('f_de').onchange=draw;$('f_fi').onchange=()=>{if(!val('f_re')||val('f_re')<val('f_fi'))$('f_re').value=val('f_fi');draw()};
+ $('al').onclick=()=>{d.lignes.push({mode:'loc',code:S.cat[0].code,qte:1,prix:S.cat[0].ref});draw()};
+ $('av').onclick=()=>{d.lignes.push({mode:'vente',code:S.cat[0].code,qte:1,prix:S.cat[0].vente});draw()};
+ $('ap').onclick=()=>{d.lignes.push({mode:'presta',code:S.arts[0].code,qte:1,prix:S.arts[0].pu});draw()};
  const commit=()=>{const c=cliFrom(val('f_cli'));d.ch=readCh();d.retour=val('f_re')||d.fin;
-  const bad=[];if(!c)bad.push('cli');['chn','cha','chc','chv'].forEach(k=>{if(!val('f_'+k))bad.push(k)});
-  document.querySelectorAll('#db .err').forEach(e=>e.classList.remove('err'));bad.forEach(k=>$('f_'+k).classList.add('err'));
-  if(bad.length||!d.lignes.length||d.fin<d.debut){toast(!c?'Choisis un client dans la liste':'Complète le chantier, les dates et les lignes');return null}
+  const bad=[];if(!c)bad.push('cli');['chn','cha','chc','chv'].forEach(k=>{if(!val('f_'+k))bad.push(k)});markErr(bad);
+  if(bad.length){toast(missMsg(bad));return null}
+  if(!d.lignes.length||d.fin<d.debut){toast('Ajoute au moins une ligne et vérifie les dates');return null}
   d.clientId=c.id;if(d0){Object.assign(d0,d);return d0}
   const o={...d,id:'d'+Date.now(),num:'D'+pad(S.seq.D++,6),date:TODAY};S.devis.push(o);return o};
  $('sv').onclick=()=>{if(commit()){$('dlg').close();render();toast('Devis enregistré')}};
@@ -394,26 +459,27 @@ function devisForm(id,cid){
   if(cl.type==='prospect'){toast('Complète d\'abord la fiche client');return clientForm(cl.id,true,()=>accept(o))}
   accept(o)}}
 function accept(d){
- for(const l of d.lignes){const n=S.units.filter(u=>u.code===l.code&&u.statut==='dispo').length;if(n<l.qte)return toast('Stock insuffisant en '+l.code+' : '+n+' disponible(s)')}
- const k={id:'k'+Date.now(),num:'K'+pad(S.seq.K++,6),devisId:d.id,devisNum:d.num,clientId:d.clientId,ch:{...d.ch},debut:d.debut,fin:d.fin,retour:d.retour||d.fin,statut:'reserve',factJusqu:null,demandes:[],by:d.by,date:TODAY,lignes:[]};
- for(const l of d.lignes){const us=S.units.filter(u=>u.code===l.code&&u.statut==='dispo').slice(0,l.qte);us.forEach(u=>u.statut='reserve');k.lignes.push({code:l.code,prix:l.prix,units:us.map(u=>({id:u.id,demande:null,retour:null}))})}
- S.contrats.push(k);d.statut='converti';d.contratId=k.id;$('dlg').close();render();toast('Contrat '+k.num+' créé, matériel réservé');kView(k.id)}
+ const need={};d.lignes.filter(l=>l.mode!=='presta').forEach(l=>need[l.code]=(need[l.code]||0)+l.qte);
+ for(const code in need){const n=freeU(code).length;if(n<need[code])return toast('Stock insuffisant en '+code+' : '+n+' disponible(s)')}
+ const k=mkContrat(d);const a=acompte(k,TODAY);runAuto();$('dlg').close();render();
+ toast('Contrat '+k.num+' créé'+(a?', facture d\'acompte '+a.num+' émise':''));kView(k.id)}
 function printDevis(d){const c=CL(d.clientId);
+ const rows=(m)=>d.lignes.filter(l=>m==='loc'?l.mode==='loc':l.mode!=='loc').map(l=>`<tr><td>${MODE[l.mode]}</td><td>${esc(l.code)}</td><td>${esc(ITEM(l.mode,l.code).lib)}</td><td class="num">${l.qte}</td><td class="num">${eur2(l.prix)}${l.mode==='loc'?' / mois':''}</td><td class="num">${eur2(lineAmt(l,d))}</td></tr>`).join('');
  printDoc('Devis '+d.num,`<div class="ph">${socBlock()}<div class="pt"><b>Devis ${d.num}</b>Le ${fr(d.date)}<br>Commercial : ${esc(COM(d.by))}</div></div><div class="pbox">${cliBox(c)}${chBox(d.ch)}</div>
  <p>Location du ${fr(d.debut)} au ${fr(d.fin)}, soit ${(days(d.debut,d.fin)/30).toLocaleString('fr-FR',{maximumFractionDigits:1})} mois. Retour prévu le ${fr(d.retour)}.</p>
- <table><thead><tr><th>Code</th><th>Désignation</th><th class="num">Qté</th><th class="num">Prix / mois</th><th class="num">Montant HT</th></tr></thead><tbody>${d.lignes.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(CAT(l.code).lib)}</td><td class="num">${l.qte}</td><td class="num">${eur2(l.prix)}</td><td class="num">${eur2(l.prix*l.qte*days(d.debut,d.fin)/30)}</td></tr>`).join('')}</tbody></table>
- ${totBlock(devisTotal(d),c)}<p class="pfoot">Conditions : ${esc(REG[c.regLoc]?.[0]||'Virement à 30 jours')}. Transport aller et retour, montage et démontage non compris sauf mention. Devis valable 30 jours.</p><div class="psig"><div>Bon pour accord, date, cachet et signature du client</div><div>${esc(S.soc.nom)}</div></div>${socFoot()}`)}
-function totBlock(loc,c){const a=loc*(c.ass??0)/100,dch=loc*(c.dech??0)/100,ht=loc+a+dch;return`<table class="ptot"><tbody><tr><td>Location HT</td><td class="num">${eur2(loc)}</td></tr>${c.ass?`<tr><td>Assurance ${c.ass} %</td><td class="num">${eur2(a)}</td></tr>`:''}${c.dech?`<tr><td>Déchets ${c.dech} %</td><td class="num">${eur2(dch)}</td></tr>`:''}<tr><td>TVA 20 %</td><td class="num">${eur2(ht*.2)}</td></tr><tr><td>Total TTC</td><td class="num">${eur2(ht*1.2)}</td></tr></tbody></table>`}
+ <table><thead><tr><th>Type</th><th>Code</th><th>Désignation</th><th class="num">Qté</th><th class="num">Prix HT</th><th class="num">Montant HT</th></tr></thead><tbody>${rows('loc')}${rows('autre')}</tbody></table>
+ <table class="ptot"><tbody><tr><td>Location HT sur la durée</td><td class="num">${eur2(devisLoc(d))}</td></tr><tr><td>Assurance ${c.ass??10} % et déchets ${c.dech??1} %</td><td class="num">${eur2(devisLoc(d)*((c.ass??10)+(c.dech??1))/100)}</td></tr><tr><td>Vente et prestations HT</td><td class="num">${eur2(devisAutre(d))}</td></tr><tr><td>Total HT</td><td class="num">${eur2(devisTotal(d)+devisLoc(d)*((c.ass??10)+(c.dech??1))/100)}</td></tr></tbody></table>
+ <p class="pfoot">Location facturée mensuellement à terme échu, au prorata des jours. Ventes : ${esc(REGV[c.regVente]||REGV.AC30)}. Prestations facturées à la livraison ou au retour selon la ligne. Devis valable 30 jours, TVA 20 % en sus.</p><div class="psig"><div>Bon pour accord, date, cachet et signature du client</div><div>${esc(S.soc.nom)}</div></div>${socFoot()}`)}
 
 /* ---------- contrats ---------- */
 V.contrats=()=>{
  const q=Q.qk||{st:'ouverts'};
  const res=S.contrats.filter(k=>{const c=CL(k.clientId);return has(k.num,q.nu)&&has(k.devisNum,q.dv)&&has(c.nom+' '+c.num,q.cl)&&has(k.ch.ville+' '+k.ch.cp+' '+k.ch.nom,q.vi)&&(!q.st||(q.st==='ouverts'?k.statut!=='termine':k.statut===q.st))}).sort((a,b)=>a.num<b.num?1:-1);
- $('main').innerHTML=`<div class="head"><div><h1>Contrats</h1><p class="sub">${S.contrats.filter(k=>k.statut==='actif').length} en cours, ${S.contrats.filter(k=>k.statut==='reserve').length} réservés. Un contrat naît d'un devis accepté.</p></div></div>
+ $('main').innerHTML=`<div class="head"><div><h1>Contrats</h1><p class="sub">${S.contrats.filter(k=>k.statut==='actif').length} en cours, ${S.contrats.filter(k=>k.statut==='reserve').length} réservés. Un contrat naît d'un devis accepté et démarre seul à sa date.</p></div></div>
  ${searchBox('qk',fld('nu','N° de contrat',q.nu)+fld('dv','N° de devis',q.dv)+fld('cl','Client (nom ou n°)',q.cl)+fld('vi','Chantier, ville ou CP',q.vi)+fld('st','Statut',q.st,{opts:[['ouverts','Ouverts'],['','Tous'],['reserve','Réservés'],['actif','En cours'],['termine','Terminés']]}),'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>')}
  <p class="count">${res.length} contrat${res.length>1?'s':''}${res.length>50?', 50 plus récents affichés':''}</p>
- <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th class="num">Facturé</th><th class="num">À venir</th></tr></thead><tbody>
- ${res.slice(0,50).map(k=>{const t=kTotal(k),f=kFact(k),dem=k.lignes.some(l=>l.units.some(u=>u.demande&&!u.retour));return`<tr class="click" data-id="${k.id}"><td data-l="N°">${k.num}</td><td data-l="Client">${esc(CL(k.clientId).nom)}</td><td data-l="Chantier">${esc(k.ch.cp)} ${esc(k.ch.ville)}</td><td data-l="Période">${fr(k.debut)} → ${fr(k.fin)}</td><td data-l="Statut">${tag(k.statut)} ${dem?'<span class="tag t-blue">Retour demandé</span>':''}</td><td data-l="Facturé" class="num">${eur(f)}</td><td data-l="À venir" class="num">${eur(Math.max(0,t-f))}</td></tr>`}).join('')}</tbody></table></div>`;
+ <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Période</th><th>Statut</th><th>Prochaine facture</th><th class="num">Facturé</th><th class="num">À venir</th></tr></thead><tbody>
+ ${res.slice(0,50).map(k=>{const t=kTotal(k),f=kFact(k),dem=k.lignes.some(l=>l.units.some(u=>u.demande&&!u.retour));return`<tr class="click" data-id="${k.id}"><td data-l="N°">${k.num}</td><td data-l="Client">${esc(CL(k.clientId).nom)}</td><td data-l="Chantier">${esc(k.ch.cp)} ${esc(k.ch.ville)}</td><td data-l="Période">${fr(k.debut)} → ${fr(k.fin)}</td><td data-l="Statut">${tag(k.statut)} ${dem?'<span class="tag t-blue">Retour demandé</span>':''}</td><td data-l="Prochaine facture">${fr(nextBill(k))}</td><td data-l="Facturé" class="num">${eur(f)}</td><td data-l="À venir" class="num">${eur(Math.max(0,t-f))}</td></tr>`}).join('')}</tbody></table></div>`;
  bindSearch('qk',['nu','dv','cl','vi','st'],V.contrats);
  $('pdfL').onclick=()=>printList('Liste des contrats','tl');
  $('main').querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>kView(r.dataset.id))};
@@ -422,37 +488,53 @@ function kView(id){
  const k=S.contrats.find(x=>x.id===id),c=CL(k.clientId),t=kTotal(k),f=kFact(k);
  const out=k.lignes.flatMap(l=>l.units).filter(u=>!u.retour);
  const canAsk=k.statut==='actif'&&out.some(u=>!u.demande),toRecv=out.filter(u=>u.demande);
- const chip=u=>{const un=U(u.id);return`<span class="chip ${u.retour?'x':u.demande?'d':''}" title="${u.retour?'Rentré le '+fr(u.retour):u.demande?'Retour demandé le '+fr(u.demande):''}">${un.num}${u.retour?' · rentré '+fr(u.retour):u.demande?' · retour '+fr(u.demande):''}</span>`};
+ const chip=u=>{const un=U(u.id);return`<span class="chip ${u.retour?'x':u.demande?'d':''}">${un.num}${u.retour?' · rentré '+fr(u.retour):u.demande?' · retour '+fr(u.demande):''}</span>`};
  open('Contrat '+k.num+' · '+c.nom,`<div class="meta"><div><small>Statut</small>${tag(k.statut)}</div><div><small>Client</small>${esc(c.num)} · ${esc(c.nom)}</div><div><small>Chantier</small>${esc(k.ch.nom)}<br>${esc(k.ch.adresse)}, ${esc(k.ch.cp)} ${esc(k.ch.ville)}</div><div><small>Contact sur place</small>${esc(k.ch.contact)||'—'} ${esc(k.ch.tel)}</div>
- <div><small>Début de location</small>${fr(k.debut)}</div><div><small>Fin de location</small>${fr(k.fin)}</div><div><small>Retour prévu</small>${fr(k.retour)}</div><div><small>Facturé jusqu'au</small>${fr(k.factJusqu)}</div><div><small>Devis d'origine</small>${esc(k.devisNum)}</div><div><small>Règlement</small>${esc(REG[c.regLoc]?.[0]||'—')}</div></div>
- <div class="scroll"><table><thead><tr><th>Équipement</th><th class="num">Qté</th><th class="num">Prix / mois</th><th>N° de parc</th></tr></thead><tbody>
- ${k.lignes.map(l=>`<tr><td><b>${esc(l.code)}</b><div class="hint">${esc(CAT(l.code).lib)}</div></td><td class="num">${l.units.length}</td><td class="num">${eur(l.prix)}</td><td><div class="chips">${l.units.map(chip).join('')}</div></td></tr>`).join('')}</tbody></table></div>
- ${k.demandes.length?`<h3 class="sec">Demandes de retour</h3>${k.demandes.map(x=>`<div style="font-size:14px;padding:2px 0">Le ${fr(x.le)} : ${x.n} équipement${x.n>1?'s':''} à enlever le ${fr(x.date)}${x.note?' · '+esc(x.note):''}</div>`).join('')}`:''}
+ <div><small>Début (livraison)</small>${fr(k.debut)}${k.statut==='reserve'?'<div class="hint">démarre automatiquement</div>':''}</div><div><small>Fin de location</small>${fr(k.fin)}</div><div><small>Retour prévu</small>${fr(k.retour)}</div><div><small>Facturé jusqu'au</small>${fr(k.factJusqu)}</div><div><small>Prochaine facture</small>${fr(nextBill(k))}</div><div><small>Devis d'origine</small>${esc(k.devisNum)}</div></div>
+ ${k.lignes.length?`<h3 class="sec">Location (facturée chaque mois)</h3><div class="scroll"><table><thead><tr><th>Équipement</th><th class="num">Qté</th><th class="num">Prix / mois</th><th>N° de parc</th></tr></thead><tbody>
+ ${k.lignes.map(l=>`<tr><td><b>${esc(l.code)}</b><div class="hint">${esc(CAT(l.code).lib)}</div></td><td class="num">${l.units.length}</td><td class="num">${eur(l.prix)}</td><td><div class="chips">${l.units.map(chip).join('')}</div></td></tr>`).join('')}</tbody></table></div>`:''}
+ ${k.uniques.length?`<h3 class="sec">Ventes et prestations (facturées une fois)</h3><div class="scroll"><table><thead><tr><th>Type</th><th>Article</th><th class="num">Qté</th><th class="num">Prix HT</th><th>Facturation</th></tr></thead><tbody>${k.uniques.map(x=>{const fa=S.factures.find(f=>f.id===x.facture);return`<tr><td>${MODE[x.mode]}</td><td><b>${esc(x.code)}</b> ${esc(x.lib)}${x.units.length?`<div class="chips" style="margin-top:4px">${x.units.map(i=>`<span class="chip">${U(i).num}</span>`).join('')}</div>`:''}</td><td class="num">${x.qte}</td><td class="num">${eur(x.prix)}</td><td>${fa?'Facturé, '+fa.num:x.mode==='vente'?'À la livraison':'Prévu '+MOM[x.moment]}</td></tr>`}).join('')}</tbody></table></div>${k.acompte?`<p class="hint">Acompte vente facturé : ${eur2(k.acompte.m)} HT</p>`:''}`:''}
+ ${k.demandes.length?`<h3 class="sec">Demandes de retour</h3>${k.demandes.map((x,i)=>`<div style="font-size:14px;padding:3px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Demandé le ${fr(x.le)} : ${x.units.length} équipement${x.units.length>1?'s':''} à enlever le ${fr(x.date)}${x.note?' · '+esc(x.note):''} <button class="btn g s" data-oe="${i}">Ordre d'enlèvement</button></div>`).join('')}`:''}
  <div class="total"><span>Valeur du contrat <b>${eur(t)}</b></span><span>Facturé <b>${eur(f)}</b></span><span>À venir <b>${eur(Math.max(0,t-f))}</b></span></div>
- <div class="acts">${k.statut==='reserve'?'<button class="btn" id="lv">Livré, démarrer la location</button>':''}${canAsk?'<button class="btn n" id="dr">Demande de retour</button>':''}${toRecv.length?`<button class="btn" id="rc">Réceptionner le retour (${toRecv.length})</button>`:''}${k.statut==='actif'?'<button class="btn g" id="fc">Facturer la période suivante</button>':''}${k.statut!=='termine'?'<button class="btn g" id="md">Modifier le contrat</button>':''}<button class="btn g" id="vf">Voir les factures</button><button class="btn g" id="pdf">Exporter en PDF</button></div>`);
- if($('lv'))$('lv').onclick=()=>{k.statut='actif';if(k.debut>TODAY)k.debut=TODAY;k.lignes.forEach(l=>l.units.forEach(u=>{const un=U(u.id);un.statut='loue';un.sorties=(un.sorties||0)+1}));render();kView(id);toast('Location démarrée')};
+ <div class="acts"><button class="btn n" id="ol">Ordre de livraison</button>${canAsk?'<button class="btn n" id="dr">Demande de retour</button>':''}${toRecv.length?`<button class="btn" id="rc">Réceptionner le retour (${toRecv.length})</button>`:''}${k.statut!=='termine'?'<button class="btn g" id="an">Changer les n° de parc</button><button class="btn g" id="md">Modifier le contrat</button>':''}${k.statut==='actif'&&allBack(k)?'<button class="btn g" id="fc">Facture de clôture</button>':''}<button class="btn g" id="vf">Voir les factures</button><button class="btn g" id="pdf">Exporter en PDF</button></div>`);
  if($('dr'))$('dr').onclick=()=>retourForm(k);
  if($('rc'))$('rc').onclick=()=>recvForm(k);
- if($('fc'))$('fc').onclick=()=>{const fa=facturer(S,k,TODAY);render();kView(id);toast(fa?'Facture '+fa.num+' créée':'Tout est déjà facturé')};
+ if($('an'))$('an').onclick=()=>assignForm(k);
+ if($('fc'))$('fc').onclick=()=>{let n=0;while(n<12&&facturer(k,TODAY))n++;runAuto();if(allBack(k)&&!k.uniques.some(x=>x.mode==='presta'&&!x.facture))k.statut='termine';render();kView(id);toast(n?n+' facture(s) de clôture émise(s)':'Rien à facturer')};
  if($('md'))$('md').onclick=()=>kEdit(k);
  $('vf').onclick=()=>{Q.qf={ko:k.num};$('dlg').close();go('factures')};
+ $('ol').onclick=()=>printOrdre(k,'livraison');
+ $('db').querySelectorAll('[data-oe]').forEach(b=>b.onclick=()=>printOrdre(k,'enlevement',k.demandes[+b.dataset.oe]));
  $('pdf').onclick=()=>printDoc('Contrat '+k.num,`<div class="ph">${socBlock()}<div class="pt"><b>Contrat de location ${k.num}</b>Devis ${esc(k.devisNum)}<br>Édité le ${fr(TODAY)}</div></div><div class="pbox">${cliBox(c)}${chBox(k.ch)}</div>
   <p>Début de location le ${fr(k.debut)}, fin de location le ${fr(k.fin)}, retour prévu le ${fr(k.retour)}.</p>
-  <table><thead><tr><th>Code</th><th>Désignation</th><th class="num">Qté</th><th class="num">Prix / mois HT</th><th>N° de parc</th></tr></thead><tbody>${k.lignes.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(CAT(l.code).lib)}</td><td class="num">${l.units.length}</td><td class="num">${eur2(l.prix)}</td><td>${l.units.map(u=>U(u.id).num).join(', ')}</td></tr>`).join('')}</tbody></table>
-  <p class="pfoot">Assurance ${c.ass??0} % et participation déchets ${c.dech??0} % calculées sur le montant de la location. Facturation mensuelle au prorata des jours. ${esc(REG[c.regLoc]?.[0]||'')}.</p><div class="psig"><div>Le client, date, cachet et signature</div><div>Le loueur</div></div>${socFoot()}`)}
+  ${k.lignes.length?`<table><thead><tr><th>Code</th><th>Désignation</th><th class="num">Qté</th><th class="num">Prix / mois HT</th><th>N° de parc</th></tr></thead><tbody>${k.lignes.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(CAT(l.code).lib)}</td><td class="num">${l.units.length}</td><td class="num">${eur2(l.prix)}</td><td>${l.units.map(u=>U(u.id).num).join(', ')}</td></tr>`).join('')}</tbody></table>`:''}
+  ${k.uniques.length?`<h3>Ventes et prestations</h3><table><thead><tr><th>Type</th><th>Désignation</th><th class="num">Qté</th><th class="num">Prix HT</th></tr></thead><tbody>${k.uniques.map(x=>`<tr><td>${MODE[x.mode]}</td><td>${esc(x.code)} · ${esc(x.lib)}</td><td class="num">${x.qte}</td><td class="num">${eur2(x.prix)}</td></tr>`).join('')}</tbody></table>`:''}
+  <p class="pfoot">Location facturée chaque mois à terme échu, au prorata des jours. Assurance ${c.ass??0} % et participation déchets ${c.dech??0} % sur le montant de la location. ${esc(REG[c.regLoc]?.[0]||'')}.</p><div class="psig"><div>Le client, date, cachet et signature</div><div>Le loueur</div></div>${socFoot()}`)}
+
+function printOrdre(k,type,dem){
+ const c=CL(k.clientId),liv=type==='livraison';
+ const units=liv?k.lignes.flatMap(l=>l.units.filter(u=>!u.retour).map(u=>({code:l.code,num:U(u.id).num}))).concat(k.uniques.filter(x=>x.mode==='vente').flatMap(x=>x.units.map(i=>({code:x.code,num:U(i).num,vente:1})))):dem.units.map(i=>({code:U(i).code,num:U(i).num}));
+ const pr=k.uniques.filter(x=>x.mode==='presta'&&x.moment===(liv?'debut':'retour'));
+ const no=(liv?'OL-':'OE-')+k.num.slice(1)+(liv?'':'-'+(k.demandes.indexOf(dem)+1));
+ printDoc(no,`<div class="ph">${socBlock()}<div class="pt"><b>Ordre ${liv?'de livraison':'d\'enlèvement'}</b>${no}<br>Contrat ${k.num}<br>Date prévue : <b style="display:inline;font-size:12pt">${fr(liv?k.debut:dem.date)}</b></div></div>
+ <div class="pbox">${chBox(k.ch)}<div><small>Client</small><b>${esc(c.nom)}</b> (${c.num})<br>${esc(c.contact||'')} ${esc(c.mobile||'')}<br>Commercial : ${esc(COM(k.by))}</div></div>
+ ${!liv&&dem.note?`<p><b>Consignes :</b> ${esc(dem.note)}</p>`:''}
+ <table><thead><tr><th>Code</th><th>Désignation</th><th>N° de parc</th><th>${liv?'Chargé':'Récupéré'}</th><th>État / observations</th></tr></thead><tbody>${units.map(u=>`<tr><td>${esc(u.code)}</td><td>${esc(CAT(u.code).lib)}${u.vente?' (vente)':''}</td><td><b>${u.num}</b></td><td>☐</td><td style="width:35%"></td></tr>`).join('')}</tbody></table>
+ ${pr.length?`<p><b>Prestations à réaliser :</b> ${pr.map(x=>x.qte+' × '+esc(x.lib)).join(', ')}</p>`:''}
+ <p>Total : ${units.length} équipement${units.length>1?'s':''}.</p>
+ <div class="psig"><div>Chauffeur / équipe, nom et signature</div><div>Client sur place, nom, signature et réserves éventuelles</div></div>${socFoot()}`)}
 
 function retourForm(k){
  const list=k.lignes.flatMap(l=>l.units.filter(u=>!u.retour&&!u.demande).map(u=>({u,l})));
- open('Demande de retour · '+k.num,`<p class="sub">Tout est sélectionné. Décoche ce qui doit rester sur le chantier.</p><div class="grid">${fld('rd','Date d\'enlèvement souhaitée',k.retour>TODAY?k.retour:TODAY,{type:'date',req:1})}${fld('rn','Commentaire',' ',{ph:'Accès, horaires, contact…'})}</div>
+ open('Demande de retour · '+k.num,`<p class="sub">Tout est sélectionné. Décoche ce qui doit rester sur le chantier.</p><div class="grid">${fld('rd','Date d\'enlèvement souhaitée',k.retour>TODAY?k.retour:TODAY,{type:'date',req:1})}${fld('rn','Consignes','',{ph:'Accès, horaires, contact…'})}</div>
  <div class="btns" style="margin-top:10px"><button class="btn g s" id="all1">Tout cocher</button><button class="btn g s" id="all0">Tout décocher</button></div>
  <div class="ulist">${list.map(({u,l})=>`<label class="chk"><input type="checkbox" data-u="${u.id}" checked>${esc(l.code)} · n° ${U(u.id).num} <span class="hint">${esc(CAT(l.code).lib)}</span></label>`).join('')}</div>
  <div class="acts"><button class="btn" id="ok">Valider la demande de retour</button><button class="btn g" id="bk">Retour au contrat</button></div>`);
- $('f_rn').value='';
  const boxes=[...$('db').querySelectorAll('[data-u]')];
  $('all1').onclick=()=>boxes.forEach(b=>b.checked=true);$('all0').onclick=()=>boxes.forEach(b=>b.checked=false);
  $('bk').onclick=()=>kView(k.id);
  $('ok').onclick=()=>{const sel=boxes.filter(b=>b.checked).map(b=>b.dataset.u),dt=val('f_rd');if(!sel.length)return toast('Sélectionne au moins un équipement');if(!dt)return toast('Indique une date');
-  k.lignes.forEach(l=>l.units.forEach(u=>{if(sel.includes(u.id))u.demande=dt}));k.demandes.push({date:dt,n:sel.length,note:val('f_rn'),le:TODAY});render();kView(k.id);toast('Demande de retour enregistrée')}}
+  k.lignes.forEach(l=>l.units.forEach(u=>{if(sel.includes(u.id))u.demande=dt}));k.demandes.push({date:dt,units:sel,note:val('f_rn'),le:TODAY});render();kView(k.id);toast('Demande de retour enregistrée, l\'ordre d\'enlèvement est disponible')}}
 
 function recvForm(k){
  const list=k.lignes.flatMap(l=>l.units.filter(u=>u.demande&&!u.retour).map(u=>({u,l})));
@@ -462,51 +544,89 @@ function recvForm(k){
  $('bk').onclick=()=>kView(k.id);
  $('ok').onclick=()=>{const sel=[...$('db').querySelectorAll('[data-u]:checked')].map(b=>b.dataset.u),dt=val('f_rr');if(!sel.length)return toast('Rien de coché');
   k.lignes.forEach(l=>l.units.forEach(u=>{if(sel.includes(u.id)){u.retour=dt;const un=U(u.id);un.statut='atelier';un.dispoDepuis=dt;newOR(u.id,'Contrôle retour '+k.num)}}));
-  if(k.lignes.every(l=>l.units.every(u=>u.retour)))k.statut='termine';render();kView(k.id);toast(sel.length+' équipement'+(sel.length>1?'s':'')+' envoyé'+(sel.length>1?'s':'')+' à l\'atelier')}}
+  render();kView(k.id);toast(sel.length+' équipement(s) rentré(s), envoyé(s) à l\'atelier'+(allBack(k)?'. Facture de clôture disponible.':''))}}
+
+function assignForm(k){
+ const slots=[];k.lignes.forEach((l,li)=>l.units.forEach((u,ui)=>{if(!u.retour&&!u.demande)slots.push({code:l.code,cur:u.id,set:v=>l.units[ui].id=v})}));
+ k.uniques.forEach(x=>x.units.forEach((id,ui)=>{if(!x.facture)slots.push({code:x.code,cur:id,vente:1,set:v=>x.units[ui]=v})}));
+ open('N° de parc · '+k.num,`<p class="sub">Choisis précisément quel numéro part sur ce contrat. Seuls les équipements disponibles du même code sont proposés.</p>
+ ${slots.length?`<div class="scroll"><table><thead><tr><th>Code</th><th>N° affecté</th></tr></thead><tbody>${slots.map((s,i)=>`<tr><td><b>${esc(s.code)}</b>${s.vente?' <span class="hint">vente</span>':''}</td><td><select id="as${i}"><option value="${s.cur}">${U(s.cur).num} (actuel)</option>${freeU(s.code).map(u=>`<option value="${u.id}">${u.num} · ${esc(u.agence)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun numéro modifiable (déjà rentrés ou en demande de retour).</div>'}
+ <div class="acts"><button class="btn" id="ok">Enregistrer</button><button class="btn g" id="bk">Retour au contrat</button></div>`);
+ $('bk').onclick=()=>kView(k.id);
+ $('ok').onclick=()=>{const chosen=slots.map((s,i)=>val('as'+i));if(new Set(chosen).size!==chosen.length)return toast('Un même numéro est choisi deux fois');
+  slots.forEach((s,i)=>{const nv=chosen[i];if(nv===s.cur)return;const old=U(s.cur),nu=U(nv);nu.statut=old.statut;if(nu.statut==='loue')nu.sorties=(nu.sorties||0)+1;old.statut='dispo';old.dispoDepuis=TODAY;s.set(nv)});
+  render();kView(k.id);toast('Numéros de parc mis à jour')}}
 
 function kEdit(k){
  const add=[];
  open('Modifier le contrat '+k.num,`${chFields(k.ch)}${dateFields(k)}
- <h3 class="sec">Prix des lignes en cours</h3><div class="scroll"><table class="lines"><thead><tr><th>Équipement</th><th>Qté</th><th>Prix / mois</th></tr></thead><tbody>${k.lignes.map((l,i)=>`<tr><td><b>${esc(l.code)}</b> <span class="hint">${esc(CAT(l.code).lib)}</span></td><td>${l.units.length}</td><td style="width:9em"><input type="number" min="0" id="px${i}" value="${l.prix}"><div class="hint">réf. ${CAT(l.code).ref} € · plancher ${plancher(l.code)} €</div></td></tr>`).join('')}</tbody></table></div>
- <h3 class="sec">Ajouter du matériel</h3><div class="scroll"><table class="lines"><tbody id="ln"></tbody></table></div><button class="btn g s" id="al">Ajouter une ligne</button>
+ ${k.lignes.length?`<h3 class="sec">Prix des locations en cours</h3><div class="scroll"><table class="lines"><thead><tr><th>Équipement</th><th>Qté</th><th>Prix / mois</th></tr></thead><tbody>${k.lignes.map((l,i)=>`<tr><td><b>${esc(l.code)}</b> <span class="hint">${esc(CAT(l.code).lib)}</span></td><td>${l.units.length}</td><td style="width:9em"><input type="number" min="0" id="px${i}" value="${l.prix}"><div class="hint">réf. ${CAT(l.code).ref} € · plancher ${plancher(l.code)} €</div></td></tr>`).join('')}</tbody></table></div>`:''}
+ <h3 class="sec">Ajouter au contrat</h3><div class="scroll"><table class="lines">${LHEAD}<tbody id="ln"></tbody></table></div>
+ <div class="btns"><button class="btn g s" id="al">Ajouter une location</button><button class="btn g s" id="av">Ajouter une vente</button><button class="btn g s" id="ap">Ajouter une prestation</button></div>
  <p class="note">Les prix modifiés s'appliquent aux périodes pas encore facturées. Une période déjà facturée se corrige par un avoir.</p>
  <div class="acts"><button class="btn" id="sv">Enregistrer les modifications</button><button class="btn g" id="bk">Annuler</button></div>`);
- const draw=()=>{$('ln').innerHTML=add.map((l,i)=>lineRow(l,i,{amount:l=>l.prix*l.qte})).join('');
-  $('ln').querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{const l=add[e.dataset.i];if(e.dataset.k==='code'){l.code=e.value;l.prix=CAT(e.value).ref}else l[e.dataset.k]=+e.value;draw()});
-  $('ln').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{add.splice(+b.dataset.del,1);draw()})};
- $('al').onclick=()=>{add.push({code:S.cat[0].code,qte:1,prix:S.cat[0].ref});draw()};
+ const draw=()=>{$('ln').innerHTML=add.map((l,i)=>lineRow(l,i,{amount:l=>l.mode==='loc'?l.prix*l.qte:l.prix*l.qte})).join('');bindLines(add,draw)};
+ $('al').onclick=()=>{add.push({mode:'loc',code:S.cat[0].code,qte:1,prix:S.cat[0].ref});draw()};
+ $('av').onclick=()=>{add.push({mode:'vente',code:S.cat[0].code,qte:1,prix:S.cat[0].vente});draw()};
+ $('ap').onclick=()=>{add.push({mode:'presta',code:S.arts[0].code,qte:1,prix:S.arts[0].pu});draw()};
  $('bk').onclick=()=>kView(k.id);
- $('sv').onclick=()=>{const ch=readCh();if(!ch.nom||!ch.cp||!ch.ville)return toast('Chantier incomplet');if(val('f_fi')<val('f_de'))return toast('Dates incohérentes');
-  for(const l of add){const n=S.units.filter(u=>u.code===l.code&&u.statut==='dispo').length;if(n<l.qte)return toast('Stock insuffisant en '+l.code)}
-  k.ch=ch;k.debut=val('f_de');k.fin=val('f_fi');k.retour=val('f_re')||k.fin;k.lignes.forEach((l,i)=>l.prix=+val('px'+i)||l.prix);
-  for(const l of add){const us=S.units.filter(u=>u.code===l.code&&u.statut==='dispo').slice(0,l.qte);us.forEach(u=>{u.statut=k.statut==='actif'?'loue':'reserve';if(k.statut==='actif')u.sorties++});k.lignes.push({code:l.code,prix:l.prix,units:us.map(u=>({id:u.id,demande:null,retour:null}))})}
+ $('sv').onclick=()=>{const ch=readCh();const miss=['chn','cha','chc','chv'].filter(x=>!val('f_'+x));markErr(miss);if(miss.length)return toast(missMsg(miss));if(val('f_fi')<val('f_de'))return toast('Dates incohérentes');
+  const need={};add.filter(l=>l.mode!=='presta').forEach(l=>need[l.code]=(need[l.code]||0)+l.qte);for(const code in need)if(freeU(code).length<need[code])return toast('Stock insuffisant en '+code);
+  k.ch=ch;if(k.statut==='reserve')k.debut=val('f_de');k.fin=val('f_fi');k.retour=val('f_re')||k.fin;k.lignes.forEach((l,i)=>l.prix=+val('px'+i)||l.prix);
+  const st=k.statut==='actif'?'loue':'reserve';
+  for(const l of add){if(l.mode==='loc'){const us=freeU(l.code).slice(0,l.qte);us.forEach(u=>{u.statut=st;if(st==='loue')u.sorties++});k.lignes.push({code:l.code,prix:l.prix,units:us.map(u=>({id:u.id,demande:null,retour:null}))})}
+   else{const it=ITEM(l.mode,l.code),x={mode:l.mode,code:l.code,lib:it.lib,qte:l.qte,prix:l.prix,moment:l.mode==='presta'?it.moment:'debut',facture:null,units:[]};if(l.mode==='vente'){const us=freeU(l.code).slice(0,l.qte);us.forEach(u=>u.statut=k.statut==='actif'?'vendu':'reserve');x.units=us.map(u=>u.id)}k.uniques.push(x)}}
+  if(k.statut==='actif')factVente(k,TODAY);
   render();kView(k.id);toast('Contrat modifié')}}
 
 /* ---------- parc ---------- */
 V.parc=()=>{
  const q=Q.qp;
- const res=q?S.units.filter(u=>has(u.num,q.nu)&&(!q.co||u.code===q.co)&&(!q.st||u.statut===q.st)&&(!q.ag||u.agence===q.ag)):[];
- const where=u=>{const k=S.contrats.find(k=>k.statut!=='termine'&&k.lignes.some(l=>l.units.some(x=>x.id===u.id&&!x.retour)));return k?k.num+' · '+CL(k.clientId).nom:''};
- const g=q||{};
- $('main').innerHTML=`<div class="head"><div><h1>Parc matériel</h1><p class="sub">${S.units.length} équipements, valeur d'achat ${eur(S.units.reduce((s,u)=>s+u.cout,0))}.</p></div><button class="btn" id="nu">Ajouter un équipement</button></div>
- ${searchBox('qp',fld('nu','N° de parc',g.nu)+fld('co','Équipement',g.co,{opts:[['','Tous'],...S.cat.map(c=>[c.code,c.code+' · '+c.lib])]})+fld('st','Statut',g.st,{opts:[['','Tous'],...['dispo','reserve','loue','atelier','hs'].map(s=>[s,TAG[s][0]])]})+fld('ag','Agence',g.ag,{opts:[['','Toutes'],...S.agences.map(a=>[a,a])]}),q?'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>':'')}
- ${!q?`<h2 style="margin-top:6px">État du stock par équipement</h2><div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Désignation</th><th class="num">Dispo</th><th class="num">Réservés</th><th class="num">Loués</th><th class="num">Atelier</th><th class="num">Total</th></tr></thead><tbody>${S.cat.map(c=>{const us=S.units.filter(u=>u.code===c.code),n=s=>us.filter(u=>u.statut===s).length;return`<tr class="click" data-co="${esc(c.code)}"><td data-l="Code"><b>${esc(c.code)}</b></td><td data-l="Désignation">${esc(c.lib)}</td><td data-l="Dispo" class="num">${n('dispo')}</td><td data-l="Réservés" class="num">${n('reserve')}</td><td data-l="Loués" class="num">${n('loue')}</td><td data-l="Atelier" class="num">${n('atelier')}</td><td data-l="Total" class="num">${us.length}</td></tr>`}).join('')}</tbody></table></div><p class="note">Clique sur une ligne ou lance une recherche pour voir le détail des numéros de parc.</p>`
- :res.length?`<p class="count">${res.length} équipement${res.length>1?'s':''}${res.length>150?', 150 premiers affichés':''}</p><div class="scroll"><table class="stack" id="tl"><thead><tr><th>N° de parc</th><th>Code</th><th>Agence</th><th>Statut</th><th>Contrat</th><th class="num">Sorties</th><th class="num">Achat</th><th class="num">Coût / mois</th></tr></thead><tbody>${res.slice(0,150).map(u=>`<tr><td data-l="N° de parc"><b>${u.num}</b></td><td data-l="Code">${esc(u.code)}</td><td data-l="Agence">${esc(u.agence)}</td><td data-l="Statut">${tag(u.statut)}${u.statut==='dispo'&&days(u.dispoDepuis,TODAY)>60?' <span class="hint">depuis '+days(u.dispoDepuis,TODAY)+' j</span>':''}</td><td data-l="Contrat">${esc(where(u))||'—'}</td><td data-l="Sorties" class="num">${u.sorties||0}</td><td data-l="Achat" class="num">${eur(u.cout)}</td><td data-l="Coût / mois" class="num">${u.lea?eur(u.lea)+' leasing':eur(u.cout/120)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun équipement ne correspond.</div>'}`;
+ const res=q?S.units.filter(u=>has(u.num,q.nu)&&(!q.co||u.code===q.co)&&(!q.st||u.statut===q.st)&&(!q.ag||u.agence===q.ag)).sort((a,b)=>a.num<b.num?-1:1):[];
+ const where=u=>{const k=S.contrats.find(k=>k.statut!=='termine'&&(k.lignes.some(l=>l.units.some(x=>x.id===u.id&&!x.retour))||k.uniques.some(x=>x.units.includes(u.id))));return k?k.num+' · '+CL(k.clientId).nom:''};
+ const g=q||{},act=S.units.filter(u=>u.statut!=='vendu');
+ $('main').innerHTML=`<div class="head"><div><h1>Parc matériel</h1><p class="sub">${act.length} équipements, valeur d'achat ${eur(act.reduce((s,u)=>s+u.cout,0))}.</p></div><div class="btns"><button class="btn g" id="imp">Importer le parc</button><button class="btn" id="nu">Ajouter un équipement</button></div></div>
+ ${searchBox('qp',fld('nu','N° de parc',g.nu,{ph:'13000'})+fld('co','Équipement',g.co,{opts:[['','Tous'],...S.cat.map(c=>[c.code,c.code+' · '+c.lib])]})+fld('st','Statut',g.st,{opts:[['','Tous'],...['dispo','reserve','loue','atelier','hs','vendu'].map(s=>[s,TAG[s][0]])]})+fld('ag','Agence',g.ag,{opts:[['','Toutes'],...S.agences.map(a=>[a,a])]}),q?'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>':'')}
+ ${!q?`<h2 style="margin-top:6px">État du stock par équipement</h2><div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Désignation</th><th class="num">Dispo</th><th class="num">Réservés</th><th class="num">Loués</th><th class="num">Atelier</th><th class="num">Total</th></tr></thead><tbody>${S.cat.map(c=>{const us=act.filter(u=>u.code===c.code),n=s=>us.filter(u=>u.statut===s).length;return`<tr class="click" data-co="${esc(c.code)}"><td data-l="Code"><b>${esc(c.code)}</b></td><td data-l="Désignation">${esc(c.lib)}</td><td data-l="Dispo" class="num">${n('dispo')}</td><td data-l="Réservés" class="num">${n('reserve')}</td><td data-l="Loués" class="num">${n('loue')}</td><td data-l="Atelier" class="num">${n('atelier')}</td><td data-l="Total" class="num">${us.length}</td></tr>`}).join('')}</tbody></table></div><p class="note">Clique sur une ligne ou lance une recherche pour voir les numéros de parc. Ce parc est le même que celui du planning atelier et des QR codes de Loc and Go.</p>`
+ :res.length?`<p class="count">${res.length} équipement${res.length>1?'s':''}${res.length>150?', 150 premiers affichés':''}</p><div class="scroll"><table class="stack" id="tl"><thead><tr><th>N° de parc</th><th>Code</th><th>Agence</th><th>Statut</th><th>Contrat</th><th class="num">Sorties</th><th class="num">Achat</th><th class="num">Coût / mois</th></tr></thead><tbody>${res.slice(0,150).map(u=>`<tr><td data-l="N° de parc"><b>${esc(u.num)}</b></td><td data-l="Code">${esc(u.code)}</td><td data-l="Agence">${esc(u.agence)}</td><td data-l="Statut">${tag(u.statut)}${u.statut==='dispo'&&days(u.dispoDepuis,TODAY)>60?' <span class="hint">depuis '+days(u.dispoDepuis,TODAY)+' j</span>':''}</td><td data-l="Contrat">${esc(where(u))||'—'}</td><td data-l="Sorties" class="num">${u.sorties||0}</td><td data-l="Achat" class="num">${eur(u.cout)}</td><td data-l="Coût / mois" class="num">${u.lea?eur(u.lea)+' leasing':eur(u.cout/120)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucun équipement ne correspond.</div>'}`;
  bindSearch('qp',['nu','co','st','ag'],V.parc);
  if($('pdfL'))$('pdfL').onclick=()=>printList('Parc matériel','tl');
  $('main').querySelectorAll('[data-co]').forEach(r=>r.onclick=()=>{Q.qp={co:r.dataset.co};V.parc()});
- $('nu').onclick=()=>{open('Nouvel équipement',`<div class="grid">${fld('uc','Équipement',S.cat[0].code,{opts:S.cat.map(c=>[c.code,c.code+' · '+c.lib])})}${fld('un','N° de parc',pad(10000+S.units.length*7+7,5),{req:1})}${fld('ua','Agence',S.agences[0],{opts:S.agences.map(a=>[a,a])})}${fld('up','Coût d\'achat €',S.cat[0].cout,{type:'number'})}${fld('ul','Leasing € / mois (0 si acheté)',0,{type:'number'})}${fld('ud','Date d\'achat',TODAY,{type:'date'})}</div><div class="acts"><button class="btn" id="us">Ajouter au parc</button></div>`);
+ $('imp').onclick=importForm;
+ $('nu').onclick=()=>{open('Nouvel équipement',`<div class="grid">${fld('uc','Équipement',S.cat[0].code,{opts:S.cat.map(c=>[c.code,c.code+' · '+c.lib])})}${fld('un','N° de parc','',{req:1,ph:'13000'})}${fld('ua','Agence',S.agences[0],{opts:S.agences.map(a=>[a,a])})}${fld('up','Coût d\'achat €',S.cat[0].cout,{type:'number'})}${fld('ul','Leasing € / mois (0 si acheté)',0,{type:'number'})}${fld('ud','Date d\'achat',TODAY,{type:'date'})}</div><div class="acts"><button class="btn" id="us">Ajouter au parc</button></div>`);
   $('f_uc').onchange=()=>$('f_up').value=CAT(val('f_uc')).cout;
-  $('us').onclick=()=>{const n=val('f_un');if(!n)return toast('N° de parc obligatoire');if(S.units.some(u=>u.num===n))return toast('Ce n° de parc existe déjà');
-   S.units.push({id:'u'+Date.now(),num:n,code:val('f_uc'),agence:val('f_ua'),statut:'dispo',cout:+val('f_up')||0,lea:+val('f_ul')||0,achat:val('f_ud'),dispoDepuis:TODAY,sorties:0});$('dlg').close();Q.qp={nu:n};render();toast('Équipement ajouté')}}};
+  $('us').onclick=()=>{const n=val('f_un');if(!n){markErr(['un']);return toast('N° de parc obligatoire')}if(S.units.some(u=>u.num===n))return toast('Le n° '+n+' existe déjà');
+   S.units.push({id:'u'+Date.now(),num:n,code:val('f_uc'),agence:val('f_ua'),statut:'dispo',cout:+val('f_up')||0,lea:+val('f_ul')||0,achat:val('f_ud'),dispoDepuis:TODAY,sorties:0});$('dlg').close();Q.qp={nu:n};render();toast('Équipement '+n+' ajouté')}}};
+
+function importForm(){
+ open('Importer le parc',`<h3 class="sec">Par série de numéros</h3><p class="sub">Exemple : tous les BAT600 bureau du n° 13000 au n° 13049.</p><div class="grid">${fld('ic','Code équipement',S.cat[0].code,{opts:S.cat.map(c=>[c.code,c.code+' · '+c.lib])})}${fld('i1','Du n°','',{type:'number',ph:'13000'})}${fld('i2','Au n°','',{type:'number',ph:'13049'})}${fld('ia','Agence',S.agences[0],{opts:S.agences.map(a=>[a,a])})}${fld('ip','Coût d\'achat €',S.cat[0].cout,{type:'number'})}${fld('il','Leasing € / mois',0,{type:'number'})}</div>
+ <div class="btns" style="margin-top:10px"><button class="btn" id="is">Créer la série</button></div>
+ <h3 class="sec">Par liste (copier-coller depuis Excel ou fichier CSV)</h3><p class="sub">Une ligne par équipement : <b>n° de parc ; code ; agence ; coût d'achat ; leasing par mois ; date d'achat</b>. Seuls les deux premiers sont obligatoires.</p>
+ ${fld('it','Liste','',{area:1,ph:'13000;BAT600-B;Rhône-Alpes;9500;0;2019-05-01\n13001;BAT600-V;Rhône-Alpes'})}
+ <label style="margin-top:8px">Ou choisir un fichier CSV<input type="file" id="if" accept=".csv,.txt"></label>
+ <div id="ipv" class="note"></div>
+ <div class="acts"><button class="btn" id="il2">Importer la liste</button></div>`);
+ $('f_ic').onchange=()=>$('f_ip').value=CAT(val('f_ic')).cout;
+ $('if').onchange=()=>{const f=$('if').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('f_it').value=String(r.result);parse(true)};r.readAsText(f)};
+ const add=(num,code,ag,cout,lea,achat)=>S.units.push({id:'u'+num+'_'+Math.random().toString(36).slice(2,6),num:String(num),code,agence:ag||S.agences[0],statut:'dispo',cout:cout??CAT(code).cout,lea:lea||0,achat:achat||TODAY,dispoDepuis:TODAY,sorties:0});
+ $('is').onclick=()=>{const a=+val('f_i1'),b=+val('f_i2');if(!a||!b||b<a)return toast('Indique une série valide');if(b-a>999)return toast('Maximum 1 000 numéros par série');
+  const exist=new Set(S.units.map(u=>u.num));let n=0,skip=0;for(let x=a;x<=b;x++){if(exist.has(String(x))){skip++;continue}add(x,val('f_ic'),val('f_ia'),+val('f_ip')||0,+val('f_il')||0);n++}
+  $('dlg').close();Q.qp={co:val('f_ic')};go('parc');toast(n+' équipement(s) créés'+(skip?', '+skip+' déjà existants ignorés':''))};
+ const parse=show=>{const exist=new Set(S.units.map(u=>u.num)),ok=[],err=[];
+  val('f_it').split(/\r?\n/).filter(x=>x.trim()).forEach((ln,i)=>{const p=ln.split(/[;\t,]/).map(x=>x.trim());if(i===0&&/parc|num/i.test(p[0]))return;
+   const [num,code,ag,cout,lea,achat]=p;if(!num||!code)return err.push('ligne '+(i+1)+' incomplète');if(!S.cat.some(c=>c.code===code.toUpperCase()))return err.push('ligne '+(i+1)+' : code '+code+' inconnu');if(exist.has(num))return err.push('n° '+num+' déjà au parc');exist.add(num);
+   ok.push([num,code.toUpperCase(),S.agences.includes(ag)?ag:S.agences[0],cout?+cout:undefined,+lea||0,/^\d{4}-\d{2}-\d{2}$/.test(achat||'')?achat:undefined])});
+  if(show)$('ipv').innerHTML=`${ok.length} ligne(s) prêtes à importer.${err.length?' <b style="color:var(--bad)">'+err.length+' problème(s) :</b> '+esc(err.slice(0,6).join(' · '))+(err.length>6?'…':''):''}`;return{ok,err}};
+ $('f_it').oninput=()=>parse(true);
+ $('il2').onclick=()=>{const{ok,err}=parse(true);if(!ok.length)return toast('Aucune ligne valide');ok.forEach(a=>add(...a));$('dlg').close();Q.qp={};go('parc');toast(ok.length+' équipement(s) importés'+(err.length?', '+err.length+' ligne(s) ignorée(s)':''))}}
 
 /* ---------- atelier ---------- */
 V.atelier=()=>{
- const open_=S.ors.filter(o=>o.statut!=='fini'),done=S.ors.filter(o=>o.statut==='fini').slice(-20).reverse();
- const row=o=>{const u=U(o.unitId);return`<tr><td data-l="N° OR">${o.num}</td><td data-l="Équipement"><b>${esc(u.code)}</b> n° ${u.num}</td><td data-l="Motif">${esc(o.motif)}</td><td data-l="Depuis">${fr(o.date)} · ${days(o.date,TODAY)} j</td><td data-l="Statut">${tag(o.statut)}</td><td data-l="Coût réel" class="num">${o.statut==='fini'?eur(o.reel):`<input type="number" data-c="${o.id}" value="${o.reel||''}" placeholder="€" style="width:6.5em;min-height:34px">`}</td><td data-l="">${o.statut==='afaire'?`<button class="btn g s" data-go="${o.id}">Démarrer</button>`:o.statut==='encours'?`<button class="btn s" data-ok="${o.id}">Terminé, rendre dispo</button> <button class="btn r s" data-hs="${o.id}">Hors service</button>`:''}</td></tr>`};
+ const op=S.ors.filter(o=>o.statut!=='fini'),done=S.ors.filter(o=>o.statut==='fini').slice(-20).reverse();
+ const row=o=>{const u=U(o.unitId);return`<tr><td data-l="N° OR">${o.num}</td><td data-l="Équipement"><b>${esc(u.code)}</b> n° ${esc(u.num)}</td><td data-l="Motif">${esc(o.motif)}</td><td data-l="Depuis">${fr(o.date)} · ${days(o.date,TODAY)} j</td><td data-l="Statut">${tag(o.statut)}</td><td data-l="Coût réel" class="num">${o.statut==='fini'?eur(o.reel):`<input type="number" data-c="${o.id}" value="${o.reel||''}" placeholder="€" style="width:6.5em;min-height:34px">`}</td><td data-l="">${o.statut==='afaire'?`<button class="btn g s" data-go="${o.id}">Démarrer</button>`:o.statut==='encours'?`<button class="btn s" data-ok="${o.id}">Terminé, rendre dispo</button> <button class="btn r s" data-hs="${o.id}">Hors service</button>`:''}</td></tr>`};
  const head='<thead><tr><th>N° OR</th><th>Équipement</th><th>Motif</th><th>Depuis</th><th>Statut</th><th class="num">Coût réel</th><th></th></tr></thead>';
- $('main').innerHTML=`<div class="head"><div><h1>Atelier</h1><p class="sub">${S.ors.filter(o=>o.statut==='afaire').length} à faire, ${S.ors.filter(o=>o.statut==='encours').length} en cours. Chaque retour chantier crée un contrôle.</p></div><button class="btn g" id="pdfL">Exporter en PDF</button></div>
- ${open_.length?`<div class="scroll"><table class="stack" id="tl">${head}<tbody>${open_.map(row).join('')}</tbody></table></div>`:'<div class="empty">Rien en atelier.</div>'}
+ $('main').innerHTML=`<div class="head"><div><h1>Atelier</h1><p class="sub">${S.ors.filter(o=>o.statut==='afaire').length} à faire, ${S.ors.filter(o=>o.statut==='encours').length} en cours. Chaque retour chantier crée un contrôle. Dans Loc and Go, cette liste alimentera le planning atelier.</p></div><button class="btn g" id="pdfL">Exporter en PDF</button></div>
+ ${op.length?`<div class="scroll"><table class="stack" id="tl">${head}<tbody>${op.map(row).join('')}</tbody></table></div>`:'<div class="empty">Rien en atelier.</div>'}
  ${done.length?`<h2>Derniers terminés</h2><div class="scroll"><table class="stack">${head}<tbody>${done.map(row).join('')}</tbody></table></div>`:''}`;
  const O=id=>S.ors.find(o=>o.id===id);
  $('pdfL').onclick=()=>printList('Atelier, ordres en cours','tl');
@@ -518,51 +638,76 @@ V.atelier=()=>{
 /* ---------- factures ---------- */
 V.factures=()=>{
  const q=Q.qf||{};
- const res=S.factures.filter(f=>{const c=CL(f.clientId);return has(f.num,q.nf)&&has(f.contratNum,q.ko)&&has(f.devisNum,q.dv)&&has(c.num+' '+c.nom,q.cl)&&(!q.st||fStat(f)===q.st||(q.st==='ouverte'&&f.statut==='emise'))&&(!q.d1||f.date>=q.d1)&&(!q.d2||f.date<=q.d2)}).sort((a,b)=>a.num<b.num?1:-1);
+ const res=S.factures.filter(f=>{const c=CL(f.clientId);return has(f.num,q.nf)&&has(f.contratNum,q.ko)&&has(f.devisNum,q.dv)&&has(c.num+' '+c.nom,q.cl)&&(!q.ty||(q.ty==='vente'?f.vente:q.ty==='avoir'?f.statut==='avoir':!f.vente&&f.statut!=='avoir'))&&(!q.st||fStat(f)===q.st||(q.st==='ouverte'&&f.statut==='emise'))&&(!q.d1||f.date>=q.d1)&&(!q.d2||f.date<=q.d2)}).sort((a,b)=>a.num<b.num?1:-1);
  const sum=res.reduce((s,f)=>s+f.ht,0);
- $('main').innerHTML=`<div class="head"><div><h1>Factures</h1><p class="sub">Numérotation continue. Une facture émise ne se modifie pas, elle se corrige par un avoir.</p></div></div>
- ${searchBox('qf',fld('nf','N° de facture',q.nf)+fld('ko','N° de contrat',q.ko)+fld('dv','N° de devis',q.dv)+fld('cl','N° ou nom du client',q.cl)+fld('st','Statut',q.st,{opts:[['','Toutes'],['ouverte','Non soldées'],['emise','À échoir'],['impayee','Impayées'],['payee','Payées'],['avoir','Avoirs']]})+fld('d1','Émise du',q.d1,{type:'date'})+fld('d2','au',q.d2,{type:'date'}),'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>')}
+ $('main').innerHTML=`<div class="head"><div><h1>Factures</h1><p class="sub">Location le 1er de chaque mois à terme échu, ventes et prestations une seule fois. Une facture émise se corrige par un avoir.</p></div></div>
+ ${searchBox('qf',fld('nf','N° de facture',q.nf)+fld('ko','N° de contrat',q.ko)+fld('dv','N° de devis',q.dv)+fld('cl','N° ou nom du client',q.cl)+fld('ty','Type',q.ty,{opts:[['','Tous'],['loc','Location'],['vente','Vente et prestations'],['avoir','Avoirs']]})+fld('st','Statut',q.st,{opts:[['','Toutes'],['ouverte','Non soldées'],['emise','À échoir'],['impayee','Impayées'],['payee','Payées'],['avoir','Avoirs']]})+fld('d1','Émise du',q.d1,{type:'date'})+fld('d2','au',q.d2,{type:'date'}),'<button class="btn g" type="button" id="pdfL">Exporter en PDF</button>')}
  <p class="count">${res.length} facture${res.length>1?'s':''} · ${eur2(sum)} HT${res.length>60?' · 60 plus récentes affichées':''}</p>
- <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Contrat</th><th>Devis</th><th>Période</th><th>Échéance</th><th>Statut</th><th class="num">TTC</th></tr></thead><tbody>
- ${res.slice(0,60).map(f=>`<tr class="click" data-id="${f.id}"><td data-l="N°"><b>${f.num}</b></td><td data-l="Date">${fr(f.date)}</td><td data-l="Client">${esc(CL(f.clientId).num)} ${esc(CL(f.clientId).nom)}</td><td data-l="Contrat">${esc(f.contratNum)}</td><td data-l="Devis">${esc(f.devisNum)}</td><td data-l="Période">${f.du?fr(f.du)+' → '+fr(f.au):'—'}</td><td data-l="Échéance">${fr(f.echeance)}</td><td data-l="Statut">${tag(fStat(f))}</td><td data-l="TTC" class="num">${eur2(f.ht+f.tva)}</td></tr>`).join('')}</tbody></table></div>
+ <div class="scroll"><table class="stack" id="tl"><thead><tr><th>N°</th><th>Type</th><th>Date</th><th>Client</th><th>Contrat</th><th>Devis</th><th>Échéance</th><th>Statut</th><th class="num">TTC</th></tr></thead><tbody>
+ ${res.slice(0,60).map(f=>`<tr class="click" data-id="${f.id}"><td data-l="N°"><b>${f.num}</b></td><td data-l="Type">${fType(f)}</td><td data-l="Date">${fr(f.date)}</td><td data-l="Client">${esc(CL(f.clientId).num)} ${esc(CL(f.clientId).nom)}</td><td data-l="Contrat">${esc(f.contratNum)}</td><td data-l="Devis">${esc(f.devisNum)}</td><td data-l="Échéance">${fr(f.echeance)}</td><td data-l="Statut">${tag(fStat(f))}</td><td data-l="TTC" class="num">${eur2(f.ht+f.tva)}</td></tr>`).join('')}</tbody></table></div>
  <p class="note">Ici les factures restent internes. Dans la version finale, chaque facture partira vers la plateforme agréée par API, au format électronique.</p>`;
- bindSearch('qf',['nf','ko','dv','cl','st','d1','d2'],V.factures);
+ bindSearch('qf',['nf','ko','dv','cl','ty','st','d1','d2'],V.factures);
  $('pdfL').onclick=()=>printList('Liste des factures','tl');
  $('main').querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>fView(r.dataset.id))};
 
+const credited=f=>S.factures.filter(x=>x.ref===f.num).reduce((s,x)=>s-x.ht,0);
 function fView(id){
- const f=S.factures.find(x=>x.id===id),c=CL(f.clientId),st=fStat(f);
- open((f.statut==='avoir'?'Avoir ':'Facture ')+f.num,`<div class="meta"><div><small>Client</small><b>${esc(c.nom)}</b><br>${esc(c.num)}</div><div><small>Contrat / devis</small>${esc(f.contratNum)} · ${esc(f.devisNum)}</div><div><small>Date / échéance</small>${fr(f.date)} → ${fr(f.echeance)}</div><div><small>Statut</small>${tag(st)}</div>${f.ref?`<div><small>Annule la facture</small>${esc(f.ref)}</div>`:''}</div>
- <div class="scroll"><table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">PU / mois</th><th class="num">Jours</th><th class="num">Montant HT</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td class="num">${l.qte??''}</td><td class="num">${l.pu?eur2(l.pu):''}</td><td class="num">${l.j??''}</td><td class="num">${eur2(l.m)}</td></tr>`).join('')}</tbody></table></div>
+ const f=S.factures.find(x=>x.id===id),c=CL(f.clientId),st=fStat(f),avs=S.factures.filter(x=>x.ref===f.num),rest=r2(f.ht-credited(f));
+ open(fType(f)+' '+f.num,`<div class="meta"><div><small>Client</small><b>${esc(c.nom)}</b><br>${esc(c.num)}</div><div><small>Contrat / devis</small>${esc(f.contratNum)} · ${esc(f.devisNum)}</div><div><small>Date / échéance</small>${fr(f.date)} → ${fr(f.echeance)}</div><div><small>Statut</small>${tag(st)}</div>${f.ref?`<div><small>Avoir sur la facture</small>${esc(f.ref)}</div>`:''}${f.motif?`<div><small>Motif</small>${esc(f.motif)}</div>`:''}</div>
+ <div class="scroll"><table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">PU</th><th class="num">Jours</th><th class="num">Montant HT</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td class="num">${l.qte??''}</td><td class="num">${l.pu?eur2(l.pu):''}</td><td class="num">${l.j??''}</td><td class="num">${eur2(l.m)}</td></tr>`).join('')}</tbody></table></div>
  <div class="total"><span>HT <b>${eur2(f.ht)}</b></span><span>TVA 20 % <b>${eur2(f.tva)}</b></span><span>TTC <b>${eur2(f.ht+f.tva)}</b></span></div>
- <div class="acts">${f.statut==='emise'?'<button class="btn" id="py">Marquer payée</button>':''}${f.statut!=='avoir'&&!S.factures.some(x=>x.ref===f.num)?'<button class="btn r" id="av">Créer un avoir</button>':''}<button class="btn g" id="pdf">Exporter en PDF</button></div>`);
+ ${avs.length?`<p class="hint">Avoirs déjà émis : ${avs.map(a=>a.num+' ('+eur2(-a.ht)+' HT)').join(', ')} · reste ${eur2(rest)} HT</p>`:''}
+ <div class="acts">${f.statut==='emise'?'<button class="btn" id="py">Marquer payée</button>':''}${f.statut!=='avoir'&&rest>0?'<button class="btn r" id="av">Créer un avoir</button>':''}<button class="btn g" id="pdf">Exporter en PDF</button></div>`);
  if($('py'))$('py').onclick=()=>{f.statut='payee';$('dlg').close();render();toast('Facture payée')};
- if($('av'))$('av').onclick=()=>{const n=S.seq.F++;S.factures.push({id:'f'+Date.now(),num:'F'+pd(TODAY).getFullYear()+'-'+pad(n,5),date:TODAY,echeance:TODAY,clientId:f.clientId,contratId:f.contratId,contratNum:f.contratNum,devisNum:f.devisNum,ref:f.num,du:f.du,au:f.au,lignes:f.lignes.map(l=>({...l,m:-l.m})),ht:-f.ht,tva:-f.tva,statut:'avoir'});
-  if(f.statut==='emise')f.statut='payee';const k=S.contrats.find(k=>k.id===f.contratId);if(k&&k.factJusqu===f.au)k.factJusqu=f.du>k.debut?addD(f.du,-1):null;
-  $('dlg').close();render();toast('Avoir créé, la période peut être refacturée')};
+ if($('av'))$('av').onclick=()=>avoirForm(f);
  $('pdf').onclick=()=>{const k=S.contrats.find(k=>k.id===f.contratId);printDoc(f.num,`<div class="ph">${socBlock()}<div class="pt"><b>${f.statut==='avoir'?'Avoir':'Facture'} ${f.num}</b>Le ${fr(f.date)}<br>Échéance ${fr(f.echeance)}</div></div><div class="pbox">${cliBox(c)}${k?chBox(k.ch):''}</div>
-  <p>Contrat ${esc(f.contratNum)} · devis ${esc(f.devisNum)}${f.du?' · période du '+fr(f.du)+' au '+fr(f.au):''}${f.ref?' · annule la facture '+esc(f.ref):''}</p>
-  <table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">PU / mois</th><th class="num">Jours</th><th class="num">Montant HT</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td class="num">${l.qte??''}</td><td class="num">${l.pu?eur2(l.pu):''}</td><td class="num">${l.j??''}</td><td class="num">${eur2(l.m)}</td></tr>`).join('')}</tbody></table>
+  <p>${fType(f)} · contrat ${esc(f.contratNum)} · devis ${esc(f.devisNum)}${f.du?' · période du '+fr(f.du)+' au '+fr(f.au):''}${f.ref?' · avoir sur la facture '+esc(f.ref):''}${f.motif?' · motif : '+esc(f.motif):''}</p>
+  <table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">PU</th><th class="num">Jours</th><th class="num">Montant HT</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td class="num">${l.qte??''}</td><td class="num">${l.pu?eur2(l.pu):''}</td><td class="num">${l.j??''}</td><td class="num">${eur2(l.m)}</td></tr>`).join('')}</tbody></table>
   <table class="ptot"><tbody><tr><td>Total HT</td><td class="num">${eur2(f.ht)}</td></tr><tr><td>TVA 20 %</td><td class="num">${eur2(f.tva)}</td></tr><tr><td>Total TTC</td><td class="num">${eur2(f.ht+f.tva)}</td></tr></tbody></table>
-  <p class="pfoot">Règlement : ${esc(REG[c.regLoc]?.[0]||'virement')}. En cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement. Pas d'escompte pour paiement anticipé.</p>${socFoot()}`)}}
+  <p class="pfoot">Règlement : ${esc(f.vente?REGV[c.regVente]||'':REG[c.regLoc]?.[0]||'virement')}. En cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement. Pas d'escompte pour paiement anticipé.</p>${socFoot()}`)}}
+
+function avoirForm(f){
+ open('Avoir sur la facture '+f.num,`<p class="sub">Coche les lignes à créditer et ajuste le montant si besoin. Reste créditable : ${eur2(f.ht-credited(f))} HT.</p>
+ <div class="scroll"><table class="lines"><thead><tr><th></th><th>Ligne</th><th class="num">Facturé HT</th><th>Montant de l'avoir HT</th></tr></thead><tbody>${f.lignes.map((l,i)=>`<tr><td><input type="checkbox" id="ac${i}" style="width:18px;min-height:18px"></td><td>${esc(l.lib)}</td><td class="num">${eur2(l.m)}</td><td style="width:10em"><input type="number" step="0.01" id="am${i}" value="${l.m}"></td></tr>`).join('')}</tbody></table></div>
+ <div class="grid" style="margin-top:10px">${fld('mo','Motif de l\'avoir','',{ph:'Erreur de prix, jours non dus, geste commercial…',wide:1})}</div>
+ <div class="total"><span>Total de l'avoir <b id="atot">0 €</b></span></div>
+ <div class="acts"><button class="btn r" id="ok">Émettre l'avoir</button><button class="btn g" id="bk">Retour à la facture</button></div>`);
+ const sel=()=>f.lignes.map((l,i)=>({l,on:$('ac'+i).checked,m:r2(Math.min(Math.abs(+val('am'+i)||0),Math.abs(l.m))*Math.sign(l.m))})).filter(x=>x.on&&x.m);
+ const upd=()=>$('atot').textContent=eur2(sel().reduce((s,x)=>s+x.m,0));
+ $('db').querySelectorAll('input').forEach(i=>i.oninput=i.onchange=upd);
+ $('bk').onclick=()=>fView(f.id);
+ $('ok').onclick=()=>{const s=sel();if(!s.length)return toast('Coche au moins une ligne');const tot=r2(s.reduce((a,x)=>a+x.m,0));if(tot>r2(f.ht-credited(f))+0.01)return toast('L\'avoir dépasse le montant restant de la facture');if(!val('f_mo')){markErr(['mo']);return toast('Indique un motif')}
+  const n=S.seq.F++,a={id:'f'+Date.now(),num:'F'+pd(TODAY).getFullYear()+'-'+pad(n,5),date:TODAY,echeance:TODAY,clientId:f.clientId,contratId:f.contratId,contratNum:f.contratNum,devisNum:f.devisNum,ref:f.num,motif:val('f_mo'),du:f.du,au:f.au,vente:f.vente,lignes:s.map(x=>({lib:x.l.lib,qte:x.l.qte,pu:x.l.pu,j:x.l.j,m:-x.m})),ht:-tot,tva:-r2(tot*.2),statut:'avoir'};
+  S.factures.push(a);if(r2(f.ht-credited(f))<=0.01&&f.statut==='emise')f.statut='payee';
+  render();fView(a.id);toast('Avoir '+a.num+' émis')}}
 
 /* ---------- paramètres ---------- */
 V.param=()=>{
  const s=S.soc;
- $('main').innerHTML=`<div class="head"><div><h1>Paramètres</h1><p class="sub">Société, commerciaux, agences et catalogue des codes équipement.</p></div></div>
- <h2>Catalogue des équipements</h2><p class="sub">Le code sert partout : devis, contrats, parc et factures. Exemple : BAT600-V pour un BAT600 vestiaire.</p>
- <div class="scroll"><table class="lines"><thead><tr><th>Code</th><th>Désignation</th><th>Prix réf. / mois</th><th>Coût d'achat</th><th>Leasing / mois</th><th class="num">Au parc</th></tr></thead><tbody id="ct">${S.cat.map((c,i)=>`<tr><td><b>${esc(c.code)}</b></td><td style="min-width:14em"><input id="cl${i}" value="${esc(c.lib)}"></td><td><input type="number" id="cr${i}" value="${c.ref}"></td><td><input type="number" id="cc${i}" value="${c.cout}"></td><td><input type="number" id="ce${i}" value="${c.lea}"></td><td class="num">${S.units.filter(u=>u.code===c.code).length}</td></tr>`).join('')}
- <tr><td><input id="nc" placeholder="Nouveau code" style="text-transform:uppercase"></td><td><input id="nl" placeholder="Désignation"></td><td><input type="number" id="nr" placeholder="€"></td><td><input type="number" id="nco" placeholder="€"></td><td><input type="number" id="ne" placeholder="€" value="0"></td><td></td></tr></tbody></table></div>
- <div class="btns" style="margin-top:10px"><button class="btn" id="svc">Enregistrer le catalogue</button></div>
+ $('main').innerHTML=`<div class="head"><div><h1>Paramètres</h1><p class="sub">Catalogues, société, commerciaux, agences et outils de test.</p></div></div>
+ <h2>Équipements (location et vente)</h2><p class="sub">Le code sert partout : devis, contrats, parc et factures. Exemple : BAT600-V pour un BAT600 vestiaire. Les numéros de parc s'ajoutent dans Parc, bouton Importer le parc.</p>
+ <div class="scroll"><table class="lines"><thead><tr><th>Code</th><th>Désignation</th><th>Location réf. / mois</th><th>Prix de vente</th><th>Coût d'achat</th><th>Leasing / mois</th><th class="num">Au parc</th></tr></thead><tbody>${S.cat.map((c,i)=>`<tr><td><b>${esc(c.code)}</b></td><td style="min-width:13em"><input id="cl${i}" value="${esc(c.lib)}"></td><td><input type="number" id="cr${i}" value="${c.ref}"></td><td><input type="number" id="cv${i}" value="${c.vente}"></td><td><input type="number" id="cc${i}" value="${c.cout}"></td><td><input type="number" id="ce${i}" value="${c.lea}"></td><td class="num">${S.units.filter(u=>u.code===c.code&&u.statut!=='vendu').length}</td></tr>`).join('')}
+ <tr><td><input id="nc" placeholder="Nouveau code"></td><td><input id="nl" placeholder="Désignation"></td><td><input type="number" id="nr" placeholder="€"></td><td><input type="number" id="nv" placeholder="€"></td><td><input type="number" id="nco" placeholder="€"></td><td><input type="number" id="ne" value="0"></td><td></td></tr></tbody></table></div>
+ <div class="btns" style="margin-top:10px"><button class="btn" id="svc">Enregistrer les équipements</button></div>
+ <h2>Prestations</h2><p class="sub">Transport, montage, nettoyage… facturés une seule fois, à la livraison ou au retour.</p>
+ <div class="scroll"><table class="lines"><thead><tr><th>Code</th><th>Désignation</th><th>Tarif HT</th><th>Unité</th><th>Facturé</th></tr></thead><tbody>${S.arts.map((a,i)=>`<tr><td><b>${esc(a.code)}</b></td><td style="min-width:13em"><input id="al${i}" value="${esc(a.lib)}"></td><td><input type="number" id="ap${i}" value="${a.pu}"></td><td><input id="au${i}" value="${esc(a.unite)}"></td><td><select id="am${i}"><option value="debut" ${a.moment==='debut'?'selected':''}>À la livraison</option><option value="retour" ${a.moment==='retour'?'selected':''}>Au retour</option></select></td></tr>`).join('')}
+ <tr><td><input id="pc" placeholder="Nouveau code"></td><td><input id="pl" placeholder="Désignation"></td><td><input type="number" id="pp" placeholder="€"></td><td><input id="pu" placeholder="forfait"></td><td><select id="pm"><option value="debut">À la livraison</option><option value="retour">Au retour</option></select></td></tr></tbody></table></div>
+ <div class="btns" style="margin-top:10px"><button class="btn" id="sva">Enregistrer les prestations</button></div>
  <h2>Société (en-tête des PDF)</h2><div class="grid">${[['nom','Raison sociale'],['adresse','Adresse'],['cp','Code postal'],['ville','Ville'],['tel','Téléphone'],['email','E-mail'],['siret','SIRET'],['tva','N° TVA'],['iban','IBAN']].map(([k,l])=>fld('s_'+k,l,s[k])).join('')}</div>
  <h2>Commerciaux et agences</h2><div class="grid">${fld('coms','Commerciaux, un par ligne',S.com.map(c=>c.nom).join('\n'),{area:1})}${fld('ags','Agences, une par ligne',S.agences.join('\n'),{area:1})}</div>
- <div class="btns" style="margin-top:10px"><button class="btn" id="svs">Enregistrer</button></div>`;
- $('svc').onclick=()=>{S.cat.forEach((c,i)=>{c.lib=val('cl'+i)||c.lib;c.ref=+val('cr'+i)||0;c.cout=+val('cc'+i)||0;c.lea=+val('ce'+i)||0});
-  const nc=val('nc').toUpperCase().replace(/\s+/g,'-');if(nc){if(S.cat.some(c=>c.code===nc))return toast('Ce code existe déjà');if(!val('nl'))return toast('Ajoute une désignation');S.cat.push({code:nc,lib:val('nl'),ref:+val('nr')||0,cout:+val('nco')||0,lea:+val('ne')||0})}
-  render();toast('Catalogue enregistré')};
+ <div class="btns" style="margin-top:10px"><button class="btn" id="svs">Enregistrer</button></div>
+ <h2>Test : simuler une date</h2><p class="sub">Pour vérifier le démarrage automatique des contrats et la facturation du 1er du mois. Laisse vide pour revenir à la vraie date.</p>
+ <div class="grid">${fld('sim','Date du jour simulée',S.sim,{type:'date'})}</div><div class="btns" style="margin-top:10px"><button class="btn n" id="svd">Appliquer</button></div>`;
+ $('svc').onclick=()=>{S.cat.forEach((c,i)=>{c.lib=val('cl'+i)||c.lib;c.ref=+val('cr'+i)||0;c.vente=+val('cv'+i)||0;c.cout=+val('cc'+i)||0;c.lea=+val('ce'+i)||0});
+  const nc=val('nc').toUpperCase().replace(/\s+/g,'-');if(nc){if(S.cat.some(c=>c.code===nc)||S.arts.some(c=>c.code===nc))return toast('Ce code existe déjà');if(!val('nl'))return toast('Ajoute une désignation');S.cat.push({code:nc,lib:val('nl'),ref:+val('nr')||0,vente:+val('nv')||0,cout:+val('nco')||0,lea:+val('ne')||0})}
+  render();toast('Équipements enregistrés')};
+ $('sva').onclick=()=>{S.arts.forEach((a,i)=>{a.lib=val('al'+i)||a.lib;a.pu=+val('ap'+i)||0;a.unite=val('au'+i)||'forfait';a.moment=val('am'+i)});
+  const pc=val('pc').toUpperCase().replace(/\s+/g,'-');if(pc){if(S.cat.some(c=>c.code===pc)||S.arts.some(c=>c.code===pc))return toast('Ce code existe déjà');if(!val('pl'))return toast('Ajoute une désignation');S.arts.push({code:pc,lib:val('pl'),pu:+val('pp')||0,unite:val('pu')||'forfait',moment:val('pm')})}
+  render();toast('Prestations enregistrées')};
  $('svs').onclick=()=>{['nom','adresse','cp','ville','tel','email','siret','tva','iban'].forEach(k=>s[k]=val('f_s_'+k));
   const names=$('f_coms').value.split('\n').map(x=>x.trim()).filter(Boolean);S.com=names.map(n=>S.com.find(c=>c.nom===n)||{id:'m'+Math.random().toString(36).slice(2,7),nom:n});if(!S.com.some(c=>c.id===S.user))S.user=S.com[0]?.id;
-  S.agences=$('f_ags').value.split('\n').map(x=>x.trim()).filter(Boolean);render();toast('Paramètres enregistrés')}};
+  S.agences=$('f_ags').value.split('\n').map(x=>x.trim()).filter(Boolean);render();toast('Paramètres enregistrés')};
+ $('svd').onclick=()=>{const d=val('f_sim');if(d&&d<TODAY&&S.sim)return toast('On ne revient pas en arrière dans le temps, réinitialise les données');S.sim=d;TODAY=d||REAL;const n=runAuto();render();toast('Date du jour : '+fr(TODAY)+(n?' · '+n+' démarrage(s) ou facture(s) générés':''))}};
 
 const h0=location.hash.slice(1);if(V[h0])view=h0;
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&h!==view){view=h;render()}});
