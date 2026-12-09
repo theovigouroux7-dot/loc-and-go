@@ -177,6 +177,7 @@ interface StoreValue {
   createContract: (input: ContractInput, lignes: LineRequest[]) => string;
   updateContract: (id: string, patch: Partial<ContractInput>) => void;
   addLines: (contratId: string, lignes: LineRequest[]) => void;
+  deleteContract: (id: string) => ActionResult;
   setLineDateFin: (lineId: string, dateFin: string) => void;
   setContractDateFin: (contratId: string, dateFin: string) => void;
   setDeliveryDate: (contratId: string, ancienne: string, nouvelle: string) => void;
@@ -663,6 +664,57 @@ export function StoreProvider({
           ],
         };
       });
+    },
+    [update],
+  );
+
+  const deleteContract = useCallback(
+    (id: string): ActionResult => {
+      const d = dataRef.current;
+      const contrat = d.contrats.find((c) => c.id === id);
+      if (!contrat) return { ok: false, error: "Contrat introuvable." };
+      const lignes = d.lignes.filter((l) => l.contratId === id);
+      // Matériel encore chez le client, ou revenu mais pas encore constaté : on garde la trace.
+      const sortis = lignes.filter((l) => ["en_cours", "retour_demande", "retournee"].includes(l.statut));
+      if (sortis.length > 0) {
+        const numeros = sortis
+          .map((l) => d.modules.find((m) => m.id === l.moduleId)?.numero)
+          .filter(Boolean)
+          .join(", ");
+        return {
+          ok: false,
+          error: `Impossible de supprimer ce contrat : ${T().n(sortis.length)} ${sortis.length > 1 ? "sont" : "est"} encore chez le client ou en attente de constat${numeros ? ` (${numeros})` : ""}. Enregistrez d'abord le retour et le constat.`,
+        };
+      }
+      const ligneIds = new Set(lignes.map((l) => l.id));
+      update((s) => {
+        const demandesSupprimees = new Set(
+          s.demandes
+            .filter((r) => ligneIds.has(r.ligneId) || (r.ligneIds ?? []).some((x) => ligneIds.has(x)))
+            .map((r) => r.id),
+        );
+        const cleLiee = (cle: string) =>
+          cle.startsWith(`liv-${id}-`) ||
+          cle.startsWith(`ret-${id}-`) ||
+          cle === `fin-${id}` ||
+          (cle.startsWith("sav-") && demandesSupprimees.has(cle.slice(4)));
+        return {
+          ...s,
+          contrats: s.contrats.filter((c) => c.id !== id),
+          lignes: s.lignes.filter((l) => l.contratId !== id),
+          // Le matériel réservé ou préparé pour ce contrat redevient disponible.
+          modules: s.modules.map((m) =>
+            m.ligneId && ligneIds.has(m.ligneId)
+              ? { ...m, ligneId: null, statut: ["reserve", "preparation", "pret"].includes(m.statut) ? "disponible" : m.statut }
+              : m,
+          ),
+          demandes: s.demandes.filter((r) => !demandesSupprimees.has(r.id)),
+          commentaires: s.commentaires.filter((c) => !cleLiee(c.eventKey)),
+          rendezvous: s.rendezvous.map((r) => (r.contratId === id ? { ...r, contratId: undefined } : r)),
+          historique: [makeEvent("contrat", `Contrat ${contrat.reference} supprimé`), ...s.historique],
+        };
+      });
+      return { ok: true };
     },
     [update],
   );
@@ -1208,6 +1260,7 @@ export function StoreProvider({
       createContract,
       updateContract,
       addLines,
+      deleteContract,
       setLineDateFin,
       setContractDateFin,
       setDeliveryDate,
@@ -1247,6 +1300,7 @@ export function StoreProvider({
       createContract,
       updateContract,
       addLines,
+      deleteContract,
       setLineDateFin,
       setContractDateFin,
       setDeliveryDate,
