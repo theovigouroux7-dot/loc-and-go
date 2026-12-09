@@ -23,10 +23,16 @@ export default function Confidentialite() {
         Les textes affichés et saisis sont masqués dans les enregistrements. Clarity n&apos;est jamais
         chargé sur les pages ouvertes en scannant un QR code de matériel.
       </p>
+      <p className="mt-2">
+        Avec votre accord, nous utilisons aussi le LinkedIn Insight Tag pour mesurer les visites
+        provenant de nos publicités LinkedIn et compter les visiteurs par grandes catégories
+        (secteur, fonction, taille d&apos;entreprise). LinkedIn ne nous transmet aucune information
+        nominative. Il n&apos;est pas chargé non plus sur les pages ouvertes en scannant un QR code.
+      </p>
 
       <h2 className="mt-8 text-lg font-semibold text-slate-900">Votre choix</h2>
       <p className="mt-2">
-        Sans votre accord, Clarity n&apos;est pas chargé et aucun cookie de mesure n&apos;est déposé.
+        Sans votre accord, ni Clarity ni LinkedIn ne sont chargés, et aucun cookie de mesure n&apos;est déposé.
         Votre choix est conservé dans votre navigateur. Vous pouvez le modifier à tout moment :
       </p>
       <div className="mt-4">
@@ -43,6 +49,15 @@ export default function Confidentialite() {
           rel="noreferrer"
         >
           déclaration de confidentialité
+        </a>
+        , et par LinkedIn, selon sa{" "}
+        <a
+          href="https://fr.linkedin.com/legal/privacy-policy"
+          className="text-brand-600 underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          politique de confidentialité
         </a>
         .
       </p>

@@ -1,10 +1,13 @@
-// Mesure d'audience Microsoft Clarity, chargée uniquement après accord du visiteur.
+// Mesure d'audience Microsoft Clarity et LinkedIn Insight Tag, chargés uniquement après accord du visiteur.
 import Clarity from "@microsoft/clarity";
 
-const CLE = "lg_consentement_mesure";
+// v2 : LinkedIn ajouté, on redemande l'accord à tout le monde.
+const CLE = "lg_consentement_mesure_v2";
 export const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || "";
+export const LINKEDIN_ID = process.env.NEXT_PUBLIC_LINKEDIN_PARTNER_ID || "10221170";
+export const MESURE_ACTIVE = Boolean(CLARITY_ID || LINKEDIN_ID);
 
-// Pages où Clarity ne se lance jamais : les pages ouvertes par les clients des loueurs
+// Pages où la mesure ne se lance jamais : les pages ouvertes par les clients des loueurs
 // en scannant un QR code (/m, /q) et l'administration.
 const PAGES_EXCLUES = ["/m/", "/q/", "/admin"];
 
@@ -46,4 +49,41 @@ export function demarrerClarity() {
   demarre = true;
   Clarity.init(CLARITY_ID);
   Clarity.consentV2({ ad_Storage: "denied", analytics_Storage: "granted" });
+}
+
+type FenetreLinkedIn = Window & {
+  _linkedin_partner_id?: string;
+  _linkedin_data_partner_ids?: string[];
+  lintrk?: ((a: unknown, b: unknown) => void) & { q?: unknown[][] };
+};
+
+let linkedinDemarre = false;
+
+/** LinkedIn Insight Tag : mesure des visiteurs venant des publicités LinkedIn. */
+export function demarrerLinkedIn() {
+  if (linkedinDemarre || !LINKEDIN_ID || typeof window === "undefined") return;
+  linkedinDemarre = true;
+  const w = window as FenetreLinkedIn;
+  w._linkedin_partner_id = LINKEDIN_ID;
+  w._linkedin_data_partner_ids = w._linkedin_data_partner_ids || [];
+  w._linkedin_data_partner_ids.push(LINKEDIN_ID);
+  if (!w.lintrk) {
+    const file: unknown[][] = [];
+    const lintrk = ((a: unknown, b: unknown) => {
+      file.push([a, b]);
+    }) as NonNullable<FenetreLinkedIn["lintrk"]>;
+    lintrk.q = file;
+    w.lintrk = lintrk;
+  }
+  const script = document.createElement("script");
+  script.type = "text/javascript";
+  script.async = true;
+  script.src = "https://snap.licdn.com/li.lms-analytics/insight.min.js";
+  document.head.appendChild(script);
+}
+
+/** Lance tous les outils de mesure acceptés par le visiteur. */
+export function demarrerMesure() {
+  demarrerClarity();
+  demarrerLinkedIn();
 }

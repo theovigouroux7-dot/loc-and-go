@@ -4,26 +4,26 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  CLARITY_ID,
-  demarrerClarity,
+  MESURE_ACTIVE,
+  demarrerMesure,
   effacerChoix,
   enregistrerChoix,
   lireChoix,
   pageExclue,
 } from "@/lib/mesureAudience";
 
-/** Bandeau de consentement + démarrage de Clarity après accord. */
+/** Bandeau de consentement + démarrage de Clarity et LinkedIn après accord. */
 export function MesureAudience() {
   const chemin = usePathname() || "/";
   const [afficher, setAfficher] = useState(false);
 
   useEffect(() => {
-    if (!CLARITY_ID || pageExclue(chemin)) {
+    if (!MESURE_ACTIVE || pageExclue(chemin)) {
       setAfficher(false);
       return;
     }
     const choix = lireChoix();
-    if (choix === "oui") demarrerClarity();
+    if (choix === "oui") demarrerMesure();
     setAfficher(choix === null);
   }, [chemin]);
 
@@ -31,7 +31,7 @@ export function MesureAudience() {
 
   function choisir(choix: "oui" | "non") {
     enregistrerChoix(choix);
-    if (choix === "oui") demarrerClarity();
+    if (choix === "oui") demarrerMesure();
     setAfficher(false);
   }
 
@@ -40,7 +40,8 @@ export function MesureAudience() {
       <div className="mx-auto max-w-2xl rounded-2xl bg-white p-4 shadow-lg ring-1 ring-slate-200">
         <p className="text-sm text-slate-700">
           Nous aimerions mesurer comment le site est utilisé (pages vues, clics, défilement) pour
-          l&apos;améliorer, avec l&apos;outil Microsoft Clarity. Les textes saisis et affichés sont masqués.
+          l&apos;améliorer avec Microsoft Clarity, et mesurer l&apos;efficacité de nos publicités LinkedIn.
+          Les textes saisis et affichés sont masqués.
           Vous pouvez accepter ou refuser, et changer d&apos;avis à tout moment.{" "}
           <Link href="/confidentialite" className="text-brand-600 underline">
             En savoir plus
